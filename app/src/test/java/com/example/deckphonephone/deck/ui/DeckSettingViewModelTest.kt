@@ -241,38 +241,53 @@ class DeckSettingViewModelTest {
     }
 
     @Test
-    fun `connected bluetooth devices are exposed in setting state`() {
+    fun `connected bluetooth action card ids are exposed in setting state`() {
+        val card = ActionCard(
+            id = 42L,
+            categoryId = 1L,
+            title = "Buds",
+            operation = ActionCardOperation.BluetoothDevice(
+                deviceName = "Buds",
+                deviceAddress = "AC:80:0A:20:CB:AF",
+            ),
+        )
         val firstDevice = ConnectedBluetoothDevice(
-            name = "Buds",
+            name = "Other name",
             address = "AC:80:0A:20:CB:AF",
         )
         val secondDevice = ConnectedBluetoothDevice(
-            name = "Buds Right",
+            name = "Other name",
             address = "11:22:33:44:55:66",
         )
         val connectedDevices = MutableStateFlow(listOf(firstDevice))
         val viewModel = DeckSettingViewModel(
-            useCases = FakeSettingDeckRepository().toUseCases(
+            useCases = FakeSettingDeckRepository(
+                initialActionCards = listOf(card),
+            ).toUseCases(
                 connectedDevicesFlow = connectedDevices,
             ),
             dispatcher = Dispatchers.Unconfined,
         )
 
+        viewModel.selectCategory(1L)
+
         assertEquals(
-            listOf(firstDevice),
-            viewModel.uiState.value.connectedBluetoothDevices,
+            setOf(card.id),
+            viewModel.uiState.value.connectedBluetoothActionCardIds,
         )
 
         connectedDevices.value = listOf(secondDevice)
 
         assertEquals(
-            listOf(secondDevice),
-            viewModel.uiState.value.connectedBluetoothDevices,
+            emptySet<Long>(),
+            viewModel.uiState.value.connectedBluetoothActionCardIds,
         )
     }
 }
 
-private class FakeSettingDeckRepository : DeckRepository {
+private class FakeSettingDeckRepository(
+    initialActionCards: List<ActionCard> = emptyList(),
+) : DeckRepository {
     private val categories = MutableStateFlow(
         listOf(
             DeckCategory(
@@ -281,7 +296,7 @@ private class FakeSettingDeckRepository : DeckRepository {
             ),
         ),
     )
-    private val actionCards = MutableStateFlow<List<ActionCard>>(emptyList())
+    private val actionCards = MutableStateFlow(initialActionCards)
     private var nextCategoryId = 2L
     private var nextActionCardId = 1L
 

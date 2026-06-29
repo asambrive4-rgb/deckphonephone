@@ -3,6 +3,8 @@ package com.example.deckphonephone.deck.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.deckphonephone.deck.application.BluetoothDeviceConnectionMatcher
+import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.DeckColorTheme
 import com.example.deckphonephone.deck.application.DeckError
 import com.example.deckphonephone.deck.application.DeckResult
@@ -28,6 +30,7 @@ class DeckSettingViewModel(
     val uiState = _uiState.asStateFlow()
 
     private var cardsJob: Job? = null
+    private var connectedBluetoothDevices: List<ConnectedBluetoothDevice> = emptyList()
 
     init {
         viewModelScope.launch(dispatcher) {
@@ -63,8 +66,11 @@ class DeckSettingViewModel(
         }
         viewModelScope.launch(dispatcher) {
             useCases.observeConnectedBluetoothDevices().collect { devices ->
+                connectedBluetoothDevices = devices
                 _uiState.update { state ->
-                    state.copy(connectedBluetoothDevices = devices)
+                    state.copy(
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(state.actionCards),
+                    )
                 }
             }
         }
@@ -202,6 +208,7 @@ class DeckSettingViewModel(
         _uiState.update {
             it.copy(
                 actionCards = emptyList(),
+                connectedBluetoothActionCardIds = emptySet(),
                 isActionCardsLoading = true,
                 actionCardTitleInput = "",
                 actionCardPayloadInput = "",
@@ -217,6 +224,7 @@ class DeckSettingViewModel(
                     it.copy(
                         selectedCategoryId = categoryId,
                         actionCards = actionCards,
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(actionCards),
                         isActionCardsLoading = false,
                     )
                 }
@@ -231,6 +239,7 @@ class DeckSettingViewModel(
             it.copy(
                 selectedCategoryId = null,
                 actionCards = emptyList(),
+                connectedBluetoothActionCardIds = emptySet(),
                 isActionCardsLoading = false,
                 actionCardTitleInput = "",
                 actionCardPayloadInput = "",
@@ -499,6 +508,11 @@ class DeckSettingViewModel(
                         it.copy(
                             selectedCategoryId = if (it.selectedCategoryId == target.category.id) null else it.selectedCategoryId,
                             actionCards = if (it.selectedCategoryId == target.category.id) emptyList() else it.actionCards,
+                            connectedBluetoothActionCardIds = if (it.selectedCategoryId == target.category.id) {
+                                emptySet()
+                            } else {
+                                it.connectedBluetoothActionCardIds
+                            },
                             deleteTarget = null,
                             message = "카테고리를 삭제했습니다.",
                         )
@@ -553,6 +567,13 @@ class DeckSettingViewModel(
                 message = message,
             )
         }
+    }
+
+    private fun connectedBluetoothActionCardIds(actionCards: List<ActionCard>): Set<Long> {
+        return BluetoothDeviceConnectionMatcher.connectedActionCardIds(
+            actionCards = actionCards,
+            connectedBluetoothDevices = connectedBluetoothDevices,
+        )
     }
 
     private fun showMessage(message: String) {

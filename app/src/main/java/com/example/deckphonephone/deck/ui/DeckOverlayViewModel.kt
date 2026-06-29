@@ -1,5 +1,7 @@
 package com.example.deckphonephone.deck.ui
 
+import com.example.deckphonephone.deck.application.BluetoothDeviceConnectionMatcher
+import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.DeckUseCases
 import com.example.deckphonephone.deck.domain.ActionCard
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +26,7 @@ class DeckOverlayViewModel(
     val uiState = _uiState.asStateFlow()
 
     private var cardsJob: Job? = null
+    private var connectedBluetoothDevices: List<ConnectedBluetoothDevice> = emptyList()
 
     init {
         scope.launch {
@@ -38,8 +41,11 @@ class DeckOverlayViewModel(
         }
         scope.launch {
             useCases.observeConnectedBluetoothDevices().collect { devices ->
+                connectedBluetoothDevices = devices
                 _uiState.update { state ->
-                    state.copy(connectedBluetoothDevices = devices)
+                    state.copy(
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(state.actionCards),
+                    )
                 }
             }
         }
@@ -49,6 +55,7 @@ class DeckOverlayViewModel(
         _uiState.update {
             it.copy(
                 actionCards = emptyList(),
+                connectedBluetoothActionCardIds = emptySet(),
                 isActionCardsLoading = true,
                 message = null,
             )
@@ -61,6 +68,7 @@ class DeckOverlayViewModel(
                     it.copy(
                         selectedCategoryId = categoryId,
                         actionCards = actionCards,
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(actionCards),
                         isActionCardsLoading = false,
                     )
                 }
@@ -112,10 +120,18 @@ class DeckOverlayViewModel(
             it.copy(
                 selectedCategoryId = null,
                 actionCards = emptyList(),
+                connectedBluetoothActionCardIds = emptySet(),
                 isActionCardsLoading = false,
                 message = null,
             )
         }
+    }
+
+    private fun connectedBluetoothActionCardIds(actionCards: List<ActionCard>): Set<Long> {
+        return BluetoothDeviceConnectionMatcher.connectedActionCardIds(
+            actionCards = actionCards,
+            connectedBluetoothDevices = connectedBluetoothDevices,
+        )
     }
 
     private fun showMessage(message: String) {

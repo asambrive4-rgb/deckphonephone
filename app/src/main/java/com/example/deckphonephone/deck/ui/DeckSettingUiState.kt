@@ -2,7 +2,6 @@ package com.example.deckphonephone.deck.ui
 
 import com.example.deckphonephone.deck.application.DeckColorTheme
 import com.example.deckphonephone.deck.application.OverlayHandPreference
-import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.PairedBluetoothDevice
 import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.DeckCategory
@@ -20,7 +19,7 @@ data class DeckSettingUiState(
     val selectedActionCardType: ActionCardType = ActionCardType.Text,
     val selectedBluetoothDevice: PairedBluetoothDevice? = null,
     val pairedBluetoothDevices: List<PairedBluetoothDevice> = emptyList(),
-    val connectedBluetoothDevices: List<ConnectedBluetoothDevice> = emptyList(),
+    val connectedBluetoothActionCardIds: Set<Long> = emptySet(),
     val isBluetoothDevicesLoading: Boolean = false,
     val isCreatingActionCard: Boolean = false,
     val isDarkTheme: Boolean = false,

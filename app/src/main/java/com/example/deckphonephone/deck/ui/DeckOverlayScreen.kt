@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.DeckCategory
 
@@ -133,7 +132,7 @@ private fun DeckOverlayScreenContent(
                     } else {
                         ActionCardGrid(
                             actionCards = uiState.actionCards,
-                            connectedBluetoothDevices = uiState.connectedBluetoothDevices,
+                            connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
                             onActionCardClicked = onActionCardClicked,
                             onEmptyClicked = onSettingsClicked,
                         )
@@ -229,7 +228,7 @@ private fun CategoryGrid(
 @Composable
 private fun ActionCardGrid(
     actionCards: List<ActionCard>,
-    connectedBluetoothDevices: List<ConnectedBluetoothDevice>,
+    connectedBluetoothActionCardIds: Set<Long>,
     onActionCardClicked: (ActionCard) -> Unit,
     onEmptyClicked: () -> Unit,
 ) {
@@ -251,7 +250,7 @@ private fun ActionCardGrid(
         items(actionCards, key = { it.id }) { card ->
             OverlayActionCard(
                 card = card,
-                connectedBluetoothDevices = connectedBluetoothDevices,
+                isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
                 onClick = onActionCardClicked,
             )
         }
@@ -280,7 +279,7 @@ private fun OverlayCategoryCard(
 @Composable
 private fun OverlayActionCard(
     card: ActionCard,
-    connectedBluetoothDevices: List<ConnectedBluetoothDevice>,
+    isConnectedBluetoothCard: Boolean,
     onClick: (ActionCard) -> Unit,
 ) {
     val actionLabel = if (card.isEnabled) {
@@ -288,7 +287,6 @@ private fun OverlayActionCard(
     } else {
         "비활성 · ${card.operation.deckLabel()}"
     }
-    val isConnectedBluetoothCard = card.hasConnectedBluetoothDevice(connectedBluetoothDevices)
 
     DeckCardSurface(
         onClick = { onClick(card) },

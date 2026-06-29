@@ -167,76 +167,41 @@ class DeckOverlayViewModelTest {
     }
 
     @Test
-    fun `connected bluetooth devices are exposed in overlay state`() {
+    fun `connected bluetooth action card ids are exposed in overlay state`() {
+        val card = bluetoothCard()
         val firstDevice = ConnectedBluetoothDevice(
-            name = "Buds",
+            name = "Other name",
             address = "AC:80:0A:20:CB:AF",
         )
         val secondDevice = ConnectedBluetoothDevice(
-            name = "Buds Right",
+            name = "Other name",
             address = "11:22:33:44:55:66",
         )
         val connectedDevices = MutableStateFlow(listOf(firstDevice))
         val viewModel = DeckOverlayViewModel(
             useCases = FakeDeckRepository(
-                actionCardsFlow = flowOf(emptyList()),
+                actionCardsFlow = flowOf(listOf(card)),
             ).toUseCases(connectedDevices),
             onFinished = {},
             onTransientMessage = {},
             dispatcher = Dispatchers.Unconfined,
         )
 
+        viewModel.selectCategory(1L)
+
         assertEquals(
-            listOf(firstDevice),
-            viewModel.uiState.value.connectedBluetoothDevices,
+            setOf(card.id),
+            viewModel.uiState.value.connectedBluetoothActionCardIds,
         )
 
         connectedDevices.value = listOf(secondDevice)
 
         assertEquals(
-            listOf(secondDevice),
-            viewModel.uiState.value.connectedBluetoothDevices,
+            emptySet<Long>(),
+            viewModel.uiState.value.connectedBluetoothActionCardIds,
         )
 
         viewModel.clear()
-    }
-
-    @Test
-    fun `bluetooth card is connected when device address matches`() {
-        assertTrue(
-            bluetoothCard().hasConnectedBluetoothDevice(
-                listOf(
-                    ConnectedBluetoothDevice(
-                        name = "Other name",
-                        address = "AC:80:0A:20:CB:AF",
-                    ),
-                ),
-            ),
-        )
-    }
-
-    @Test
-    fun `bluetooth card is connected when buds unit address differs but name matches`() {
-        val card = ActionCard(
-            id = 23L,
-            categoryId = 1L,
-            title = "Buds3 Pro",
-            operation = ActionCardOperation.BluetoothDevice(
-                deviceName = "주상의 Buds3 Pro",
-                deviceAddress = "AC:80:0A:20:CB:AF",
-            ),
-        )
-
-        assertTrue(
-            card.hasConnectedBluetoothDevice(
-                listOf(
-                    ConnectedBluetoothDevice(
-                        name = "LE-주상의 Buds3 Pro (R)",
-                        address = "11:22:33:44:55:66",
-                    ),
-                ),
-            ),
-        )
     }
 }
 

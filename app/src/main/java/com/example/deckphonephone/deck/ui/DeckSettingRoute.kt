@@ -1,11 +1,6 @@
 package com.example.deckphonephone.deck.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,8 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
+import com.example.deckphonephone.deck.platform.rememberBluetoothConnectPermissionRequester
 
 @Composable
 fun DeckSettingRoute(
@@ -24,30 +18,10 @@ fun DeckSettingRoute(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
-    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { isGranted ->
-        if (isGranted) {
-            viewModel.loadPairedBluetoothDevices()
-        } else {
-            viewModel.bluetoothPermissionDenied()
-        }
-    }
-
-    fun requestBluetoothPermissionOrLoadDevices() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            viewModel.loadPairedBluetoothDevices()
-            return
-        }
-
-        val permission = Manifest.permission.BLUETOOTH_CONNECT
-        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
-            viewModel.loadPairedBluetoothDevices()
-        } else {
-            bluetoothPermissionLauncher.launch(permission)
-        }
-    }
+    val requestBluetoothPermissionOrLoadDevices = rememberBluetoothConnectPermissionRequester(
+        onPermissionGranted = viewModel::loadPairedBluetoothDevices,
+        onPermissionDenied = viewModel::bluetoothPermissionDenied,
+    )
 
     LaunchedEffect(
         uiState.isCreatingActionCard,

@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.DeckColorTheme
 import com.example.deckphonephone.deck.application.OverlayHandPreference
 import com.example.deckphonephone.deck.application.PairedBluetoothDevice
@@ -158,7 +157,7 @@ fun DeckSettingScreen(
         } else {
             CategoryDetailScreen(
                 actionCards = uiState.actionCards,
-                connectedBluetoothDevices = uiState.connectedBluetoothDevices,
+                connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
                 onCreateActionCardRequested = onCreateActionCardRequested,
                 onActionCardClicked = onActionCardClicked,
                 onEditActionCard = onEditActionCard,
@@ -278,7 +277,7 @@ private fun HomeScreen(
 @Composable
 private fun CategoryDetailScreen(
     actionCards: List<ActionCard>,
-    connectedBluetoothDevices: List<ConnectedBluetoothDevice>,
+    connectedBluetoothActionCardIds: Set<Long>,
     onCreateActionCardRequested: () -> Unit,
     onActionCardClicked: (ActionCard) -> Unit,
     onEditActionCard: (ActionCard) -> Unit,
@@ -304,7 +303,7 @@ private fun CategoryDetailScreen(
         items(actionCards, key = { it.id }) { card ->
             ActionCardView(
                 card = card,
-                connectedBluetoothDevices = connectedBluetoothDevices,
+                isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
                 onClick = onActionCardClicked,
                 onEdit = { onEditActionCard(card) },
                 onToggleEnabled = { onToggleActionCardEnabled(card) },

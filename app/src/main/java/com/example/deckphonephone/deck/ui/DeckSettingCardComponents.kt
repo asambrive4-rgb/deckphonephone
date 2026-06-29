@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.DeckCategory
 
@@ -77,7 +76,7 @@ internal fun CategoryCard(
 @Composable
 internal fun ActionCardView(
     card: ActionCard,
-    connectedBluetoothDevices: List<ConnectedBluetoothDevice>,
+    isConnectedBluetoothCard: Boolean,
     onClick: (ActionCard) -> Unit,
     onEdit: () -> Unit,
     onToggleEnabled: () -> Unit,
@@ -89,7 +88,6 @@ internal fun ActionCardView(
     } else {
         "비활성 · ${card.operation.deckLabel()}"
     }
-    val isConnectedBluetoothCard = card.hasConnectedBluetoothDevice(connectedBluetoothDevices)
 
     DeckCardSurface(
         onClick = { onClick(card) },

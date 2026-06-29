@@ -2,9 +2,7 @@ package com.example.deckphonephone
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -22,6 +20,7 @@ import com.example.deckphonephone.deck.application.DeckSurface
 import com.example.deckphonephone.deck.application.DeckSurfaceEffect
 import com.example.deckphonephone.deck.application.DeckSurfaceEntryPoint
 import com.example.deckphonephone.deck.application.DeckSurfacePolicy
+import com.example.deckphonephone.deck.platform.AndroidOverlayPermissionGateway
 import com.example.deckphonephone.deck.platform.DeckOverlayService
 import com.example.deckphonephone.deck.ui.DeckOverlayPermissionScreen
 import com.example.deckphonephone.deck.ui.DeckSettingRoute
@@ -32,6 +31,9 @@ import com.example.deckphonephone.ui.theme.systemBarSurfaceColor
 class DeckEntryPointRouter : ComponentActivity() {
     private val appContainer by lazy {
         DeckAppContainer(applicationContext)
+    }
+    private val overlayPermissionGateway by lazy {
+        AndroidOverlayPermissionGateway(this)
     }
     private var currentSurface: DeckSurface? = null
     private var isWaitingForOverlayPermissionResult = false
@@ -52,7 +54,7 @@ class DeckEntryPointRouter : ComponentActivity() {
         if (!isWaitingForOverlayPermissionResult) return
 
         isWaitingForOverlayPermissionResult = false
-        if (Settings.canDrawOverlays(this)) {
+        if (overlayPermissionGateway.canDrawOverlays()) {
             launchOverlayOrShowPermissionScreen()
         } else {
             showOverlayPermissionScreen()
@@ -123,7 +125,7 @@ class DeckEntryPointRouter : ComponentActivity() {
 
     private fun launchOverlayOrShowPermissionScreen() {
         currentSurface = DeckSurface.Overlay
-        if (Settings.canDrawOverlays(this)) {
+        if (overlayPermissionGateway.canDrawOverlays()) {
             DeckOverlayService.start(this)
             currentSurface = null
             closeRouterTask()
@@ -159,10 +161,7 @@ class DeckEntryPointRouter : ComponentActivity() {
     }
 
     private fun openOverlayPermissionSettings() {
-        val intent = Intent(
-            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:$packageName"),
-        )
+        val intent = overlayPermissionGateway.createPermissionSettingsIntent()
         isWaitingForOverlayPermissionResult = true
         runCatching {
             startActivity(intent)
