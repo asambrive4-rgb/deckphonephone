@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -52,6 +56,8 @@ fun DeckSettingScreen(
     uiState: DeckSettingUiState,
     snackbarHostState: SnackbarHostState,
     onCategoryNameChanged: (String) -> Unit,
+    onCreateChoiceRequested: () -> Unit,
+    onDismissCreateChoice: () -> Unit,
     onCreateCategoryRequested: () -> Unit,
     onDismissCreateCategory: () -> Unit,
     onCreateCategory: () -> Unit,
@@ -75,6 +81,8 @@ fun DeckSettingScreen(
     onEditActionCard: (ActionCard) -> Unit,
     onToggleActionCardEnabled: (ActionCard) -> Unit,
     onDeleteActionCard: (ActionCard) -> Unit,
+    onReorderHomeTiles: (List<HomeOverlayTile>) -> Unit = {},
+    onReorderActionCards: (List<ActionCard>) -> Unit = {},
     onEditingCategoryNameChanged: (String) -> Unit,
     onSaveCategoryEdit: () -> Unit,
     onDismissCategoryEdit: () -> Unit,
@@ -137,9 +145,9 @@ fun DeckSettingScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = if (selectedCategory == null) onCreateCategoryRequested else onCreateActionCardRequested,
+                onClick = if (selectedCategory == null) onCreateChoiceRequested else onCreateActionCardRequested,
                 icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
-                text = { Text(if (selectedCategory == null) "카테고리 추가" else "액션 카드 추가") },
+                text = { Text(if (selectedCategory == null) "항목 추가" else "액션 카드 추가") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             )
@@ -147,11 +155,17 @@ fun DeckSettingScreen(
     ) { innerPadding ->
         if (selectedCategory == null) {
             HomeScreen(
-                categories = uiState.categories,
-                onCreateCategoryRequested = onCreateCategoryRequested,
+                tiles = uiState.homeTiles,
+                connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
+                onCreateChoiceRequested = onCreateChoiceRequested,
                 onCategorySelected = onCategorySelected,
                 onEditCategory = onEditCategory,
                 onDeleteCategory = onDeleteCategory,
+                onActionCardClicked = onActionCardClicked,
+                onEditActionCard = onEditActionCard,
+                onToggleActionCardEnabled = onToggleActionCardEnabled,
+                onDeleteActionCard = onDeleteActionCard,
+                onReorderHomeTiles = onReorderHomeTiles,
                 modifier = Modifier.padding(innerPadding),
             )
         } else {
@@ -163,9 +177,18 @@ fun DeckSettingScreen(
                 onEditActionCard = onEditActionCard,
                 onToggleActionCardEnabled = onToggleActionCardEnabled,
                 onDeleteActionCard = onDeleteActionCard,
+                onReorderActionCards = onReorderActionCards,
                 modifier = Modifier.padding(innerPadding),
             )
         }
+    }
+
+    if (uiState.isCreateChoiceOpen) {
+        CreateChoiceSheet(
+            onCreateCategory = onCreateCategoryRequested,
+            onCreateActionCard = onCreateActionCardRequested,
+            onDismiss = onDismissCreateChoice,
+        )
     }
 
     if (uiState.isAppSettingsOpen) {
@@ -241,35 +264,127 @@ fun DeckSettingScreen(
 
 @Composable
 private fun HomeScreen(
-    categories: List<DeckCategory>,
-    onCreateCategoryRequested: () -> Unit,
+    tiles: List<HomeOverlayTile>,
+    connectedBluetoothActionCardIds: Set<Long>,
+    onCreateChoiceRequested: () -> Unit,
     onCategorySelected: (Long) -> Unit,
     onEditCategory: (DeckCategory) -> Unit,
     onDeleteCategory: (DeckCategory) -> Unit,
+    onActionCardClicked: (ActionCard) -> Unit,
+    onEditActionCard: (ActionCard) -> Unit,
+    onToggleActionCardEnabled: (ActionCard) -> Unit,
+    onDeleteActionCard: (ActionCard) -> Unit,
+    onReorderHomeTiles: (List<HomeOverlayTile>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gridState = rememberLazyGridState()
+    val reorderState = rememberReorderableGridState(
+        gridState = gridState,
+        items = tiles,
+        onReorder = onReorderHomeTiles,
+    )
+    val isEmpty = tiles.isEmpty()
+
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 132.dp),
         contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .reorderableGrid(reorderState),
     ) {
-        if (categories.isEmpty()) {
+        if (isEmpty) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DeckEmptyCard(
-                    text = "+ 카테고리 추가",
-                    onClick = onCreateCategoryRequested,
+                    text = "+ 항목 추가",
+                    onClick = onCreateChoiceRequested,
                 )
             }
         }
-        items(categories, key = { it.id }) { category ->
-            CategoryCard(
-                category = category,
-                onClick = { onCategorySelected(category.id) },
-                onEdit = { onEditCategory(category) },
-                onDelete = { onDeleteCategory(category) },
+        itemsIndexed(reorderState.items, key = { _, tile -> tile.key }) { index, tile ->
+            Box(
+                modifier = Modifier
+                    .animateItem()
+                    .reorderableItem(reorderState, index),
+            ) {
+                when (tile) {
+                    is HomeOverlayTile.CategoryTile -> {
+                        CategoryCard(
+                            category = tile.category,
+                            onClick = { onCategorySelected(tile.category.id) },
+                            onEdit = { onEditCategory(tile.category) },
+                            onDelete = { onDeleteCategory(tile.category) },
+                        )
+                    }
+                    is HomeOverlayTile.ActionCardTile -> {
+                        ActionCardView(
+                            card = tile.card,
+                            isConnectedBluetoothCard = tile.card.id in connectedBluetoothActionCardIds,
+                            onClick = onActionCardClicked,
+                            onEdit = { onEditActionCard(tile.card) },
+                            onToggleEnabled = { onToggleActionCardEnabled(tile.card) },
+                            onDelete = { onDeleteActionCard(tile.card) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateChoiceSheet(
+    onCreateCategory: () -> Unit,
+    onCreateActionCard: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "항목 추가",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
             )
+            Text(
+                text = "홈에 추가할 항목의 종류를 선택하세요.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = {
+                    onDismiss()
+                    onCreateCategory()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Text("카테고리 만들기")
+            }
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onCreateActionCard()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Text("홈에 바로가기 카드 만들기")
+            }
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -283,16 +398,28 @@ private fun CategoryDetailScreen(
     onEditActionCard: (ActionCard) -> Unit,
     onToggleActionCardEnabled: (ActionCard) -> Unit,
     onDeleteActionCard: (ActionCard) -> Unit,
+    onReorderActionCards: (List<ActionCard>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val gridState = rememberLazyGridState()
+    val reorderState = rememberReorderableGridState(
+        gridState = gridState,
+        items = actionCards,
+        onReorder = onReorderActionCards,
+    )
+    val isEmpty = actionCards.isEmpty()
+
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 132.dp),
         contentPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .reorderableGrid(reorderState),
     ) {
-        if (actionCards.isEmpty()) {
+        if (isEmpty) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DeckEmptyCard(
                     text = "+ 액션 카드 추가",
@@ -300,15 +427,21 @@ private fun CategoryDetailScreen(
                 )
             }
         }
-        items(actionCards, key = { it.id }) { card ->
-            ActionCardView(
-                card = card,
-                isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
-                onClick = onActionCardClicked,
-                onEdit = { onEditActionCard(card) },
-                onToggleEnabled = { onToggleActionCardEnabled(card) },
-                onDelete = { onDeleteActionCard(card) },
-            )
+        itemsIndexed(reorderState.items, key = { _, card -> card.id }) { index, card ->
+            Box(
+                modifier = Modifier
+                    .animateItem()
+                    .reorderableItem(reorderState, index),
+            ) {
+                ActionCardView(
+                    card = card,
+                    isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
+                    onClick = onActionCardClicked,
+                    onEdit = { onEditActionCard(card) },
+                    onToggleEnabled = { onToggleActionCardEnabled(card) },
+                    onDelete = { onDeleteActionCard(card) },
+                )
+            }
         }
     }
 }
@@ -409,6 +542,13 @@ private fun CreateActionCardSheet(
                     isLoading = isBluetoothDevicesLoading,
                     onDeviceSelected = onBluetoothDeviceSelected,
                 )
+            } else if (selectedActionCardType == ActionCardType.WirelessDebugging) {
+                Text(
+                    text = "카드를 탭하면 무선 디버깅 설정 화면으로 이동합니다.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
             } else {
                 OutlinedTextField(
                     value = payload,
@@ -441,5 +581,6 @@ private fun ActionCardType.payloadLabel(): String {
         ActionCardType.Text -> "복사할 문구"
         ActionCardType.Web -> "열 웹페이지 주소"
         ActionCardType.Bluetooth -> "블루투스 기기"
+        ActionCardType.WirelessDebugging -> "무선 디버깅"
     }
 }

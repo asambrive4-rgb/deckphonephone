@@ -34,6 +34,7 @@ private fun ActionCardOperation.toCardPayload(): String {
         is ActionCardOperation.CopyText -> text
         is ActionCardOperation.OpenUrl -> url
         is ActionCardOperation.BluetoothDevice -> deviceAddress
+        is ActionCardOperation.WirelessDebugging -> ""
     }
 }
 
@@ -42,6 +43,7 @@ private fun ActionCardOperation.toActionCardType(): ActionCardType {
         is ActionCardOperation.CopyText -> ActionCardType.Text
         is ActionCardOperation.OpenUrl -> ActionCardType.Web
         is ActionCardOperation.BluetoothDevice -> ActionCardType.Bluetooth
+        is ActionCardOperation.WirelessDebugging -> ActionCardType.WirelessDebugging
     }
 }
 
@@ -53,6 +55,7 @@ private fun ActionCardOperation.toPairedBluetoothDevice(): PairedBluetoothDevice
         )
 
         is ActionCardOperation.CopyText,
-        is ActionCardOperation.OpenUrl -> null
+        is ActionCardOperation.OpenUrl,
+        is ActionCardOperation.WirelessDebugging -> null
     }
 }

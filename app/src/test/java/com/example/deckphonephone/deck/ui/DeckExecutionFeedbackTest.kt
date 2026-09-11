@@ -42,4 +42,21 @@ class DeckExecutionFeedbackTest {
             feedback,
         )
     }
+
+    @Test
+    fun `setting feedback keeps opened wireless debugging silent`() {
+        val feedback = ExecuteActionCardResult.OpenedWirelessDebuggingSettings.toSettingExecutionFeedback()
+
+        assertEquals(DeckSettingExecutionFeedback.None, feedback)
+    }
+
+    @Test
+    fun `overlay feedback finishes after opening wireless debugging settings`() {
+        val feedback = ExecuteActionCardResult.OpenedWirelessDebuggingSettings.toOverlayExecutionFeedback()
+
+        assertEquals(
+            DeckOverlayExecutionFeedback(shouldFinish = true),
+            feedback,
+        )
+    }
 }

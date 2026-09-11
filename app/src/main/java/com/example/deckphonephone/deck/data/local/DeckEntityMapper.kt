@@ -8,12 +8,14 @@ internal const val OPERATION_COPY_TEXT = "copy_text"
 private const val OPERATION_TEXT_PASTE = "text_paste"
 internal const val OPERATION_OPEN_URL = "open_url"
 internal const val OPERATION_BLUETOOTH_DEVICE = "bluetooth_device"
+internal const val OPERATION_WIRELESS_DEBUGGING = "wireless_debugging"
 
 fun CategoryEntity.toDomain() = DeckCategory(
     id = id,
     name = name,
     description = description,
     isEnabled = isEnabled,
+    orderIndex = orderIndex,
 )
 
 fun ActionCardEntity.toDomain() = ActionCard(
@@ -32,27 +34,33 @@ fun ActionCardEntity.toDomain() = ActionCard(
             deviceAddress = bluetoothDeviceAddress.orEmpty(),
         )
 
+        OPERATION_WIRELESS_DEBUGGING -> ActionCardOperation.WirelessDebugging
+
         else -> error("Unknown card operation type: $operationType")
     },
     isEnabled = isEnabled,
+    orderIndex = orderIndex,
 )
 
 fun newCategoryEntity(
     name: String,
     description: String,
     isEnabled: Boolean,
+    orderIndex: Int = 0,
 ) = CategoryEntity(
     name = name,
     description = description,
     isEnabled = isEnabled,
+    orderIndex = orderIndex,
 )
 
 fun newActionCardEntity(
-    categoryId: Long,
+    categoryId: Long?,
     title: String,
     description: String,
     operation: ActionCardOperation,
     isEnabled: Boolean,
+    orderIndex: Int = 0,
 ) = when (operation) {
     is ActionCardOperation.CopyText -> ActionCardEntity(
         categoryId = categoryId,
@@ -61,6 +69,7 @@ fun newActionCardEntity(
         operationType = OPERATION_COPY_TEXT,
         textValue = operation.text,
         isEnabled = isEnabled,
+        orderIndex = orderIndex,
     )
 
     is ActionCardOperation.OpenUrl -> ActionCardEntity(
@@ -70,6 +79,7 @@ fun newActionCardEntity(
         operationType = OPERATION_OPEN_URL,
         urlValue = operation.url,
         isEnabled = isEnabled,
+        orderIndex = orderIndex,
     )
 
     is ActionCardOperation.BluetoothDevice -> ActionCardEntity(
@@ -80,5 +90,15 @@ fun newActionCardEntity(
         bluetoothDeviceName = operation.deviceName,
         bluetoothDeviceAddress = operation.deviceAddress,
         isEnabled = isEnabled,
+        orderIndex = orderIndex,
+    )
+
+    is ActionCardOperation.WirelessDebugging -> ActionCardEntity(
+        categoryId = categoryId,
+        title = title,
+        description = description,
+        operationType = OPERATION_WIRELESS_DEBUGGING,
+        isEnabled = isEnabled,
+        orderIndex = orderIndex,
     )
 }

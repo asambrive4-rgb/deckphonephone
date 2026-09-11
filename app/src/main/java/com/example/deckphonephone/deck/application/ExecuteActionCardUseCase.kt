@@ -7,6 +7,7 @@ class ExecuteActionCardUseCase(
     private val openUrlPort: OpenUrlPort,
     private val copyTextPort: CopyTextPort,
     private val bluetoothDeviceActionPort: BluetoothDeviceActionPort,
+    private val wirelessDebuggingSettingsPort: WirelessDebuggingSettingsPort,
 ) {
     suspend operator fun invoke(card: ActionCard): ExecuteActionCardResult {
         if (!card.isEnabled) {
@@ -17,6 +18,7 @@ class ExecuteActionCardUseCase(
             is ActionCardOperation.OpenUrl -> openUrl(operation.url)
             is ActionCardOperation.CopyText -> copyText(operation.text)
             is ActionCardOperation.BluetoothDevice -> startBluetoothDeviceAction(operation)
+            is ActionCardOperation.WirelessDebugging -> openWirelessDebuggingSettings()
         }
     }
 
@@ -74,6 +76,18 @@ class ExecuteActionCardUseCase(
 
             BluetoothDeviceActionResult.Failure -> {
                 ExecuteActionCardResult.BluetoothAutomationFailed
+            }
+        }
+    }
+
+    private suspend fun openWirelessDebuggingSettings(): ExecuteActionCardResult {
+        return when (wirelessDebuggingSettingsPort.openWirelessDebuggingSettings()) {
+            WirelessDebuggingSettingsResult.Success -> {
+                ExecuteActionCardResult.OpenedWirelessDebuggingSettings
+            }
+
+            WirelessDebuggingSettingsResult.SettingsOpenFailed -> {
+                ExecuteActionCardResult.WirelessDebuggingSettingsOpenFailed
             }
         }
     }

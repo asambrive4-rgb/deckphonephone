@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "deckphonephone"
 include(":app")
+include(":wear")

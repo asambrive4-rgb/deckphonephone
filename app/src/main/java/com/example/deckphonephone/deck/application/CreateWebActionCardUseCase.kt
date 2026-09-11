@@ -9,7 +9,7 @@ class CreateWebActionCardUseCase(
     private val repository: DeckRepository,
 ) {
     suspend operator fun invoke(
-        categoryId: Long,
+        categoryId: Long?,
         title: String,
         rawUrl: String,
     ): DeckResult<ActionCard> {

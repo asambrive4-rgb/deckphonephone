@@ -7,4 +7,5 @@ sealed interface ActionCardOperation {
         val deviceName: String,
         val deviceAddress: String,
     ) : ActionCardOperation
+    data object WirelessDebugging : ActionCardOperation
 }

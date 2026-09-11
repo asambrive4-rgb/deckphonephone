@@ -10,10 +10,12 @@ class ExecuteActionCardUseCaseTest {
     private val openUrlPort = FakeOpenUrlPort()
     private val copyTextPort = FakeCopyTextPort()
     private val bluetoothDeviceActionPort = FakeBluetoothDeviceActionPort()
+    private val wirelessDebuggingSettingsPort = FakeWirelessDebuggingSettingsPort()
     private val executeActionCard = ExecuteActionCardUseCase(
         openUrlPort = openUrlPort,
         copyTextPort = copyTextPort,
         bluetoothDeviceActionPort = bluetoothDeviceActionPort,
+        wirelessDebuggingSettingsPort = wirelessDebuggingSettingsPort,
     )
 
     @Test
@@ -168,6 +170,34 @@ class ExecuteActionCardUseCaseTest {
             deviceAddress = address,
         ),
     )
+
+    private fun wirelessDebuggingCard() = ActionCard(
+        id = 1,
+        categoryId = 1,
+        title = "Wireless Debugging",
+        operation = ActionCardOperation.WirelessDebugging,
+    )
+
+    @Test
+    fun `wireless debugging card opens settings through port`() = runBlocking {
+        val card = wirelessDebuggingCard()
+
+        val result = executeActionCard(card)
+
+        assertEquals(ExecuteActionCardResult.OpenedWirelessDebuggingSettings, result)
+        assertEquals(1, wirelessDebuggingSettingsPort.openCount)
+    }
+
+    @Test
+    fun `wireless debugging card returns failure when settings open fails`() = runBlocking {
+        wirelessDebuggingSettingsPort.result = WirelessDebuggingSettingsResult.SettingsOpenFailed
+        val card = wirelessDebuggingCard()
+
+        val result = executeActionCard(card)
+
+        assertEquals(ExecuteActionCardResult.WirelessDebuggingSettingsOpenFailed, result)
+        assertEquals(1, wirelessDebuggingSettingsPort.openCount)
+    }
 }
 
 private class FakeOpenUrlPort : OpenUrlPort {
@@ -199,6 +229,16 @@ private class FakeBluetoothDeviceActionPort : BluetoothDeviceActionPort {
         deviceAddress: String,
     ): BluetoothDeviceActionResult {
         requests += deviceName to deviceAddress
+        return result
+    }
+}
+
+private class FakeWirelessDebuggingSettingsPort : WirelessDebuggingSettingsPort {
+    var openCount = 0
+    var result: WirelessDebuggingSettingsResult = WirelessDebuggingSettingsResult.Success
+
+    override suspend fun openWirelessDebuggingSettings(): WirelessDebuggingSettingsResult {
+        openCount++
         return result
     }
 }

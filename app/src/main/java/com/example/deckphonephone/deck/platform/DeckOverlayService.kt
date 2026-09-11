@@ -2,15 +2,17 @@
 
 package com.example.deckphonephone.deck.platform
 
-import android.content.BroadcastReceiver
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.PixelFormat
-import android.os.Build
+import android.hardware.display.DisplayManager
 import android.os.IBinder
+import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -19,7 +21,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.LifecycleService
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
@@ -40,31 +47,22 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
 
-    private val windowManager by lazy {
-        getSystemService(WindowManager::class.java)
-    }
     private val appContainer by lazy {
         DeckAppContainer(applicationContext)
-    }
-    private val closeSystemDialogsReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_CLOSE_SYSTEM_DIALOGS) {
-                finishOverlay()
-            }
-        }
     }
 
     private var overlayView: View? = null
     private var overlayViewModel: DeckOverlayViewModel? = null
+    private var overlayWindowContext: Context? = null
+    private var overlayWindowManager: WindowManager? = null
+    private var overlayLayoutParams: WindowManager.LayoutParams? = null
     private var isFinishingOverlay = false
-    private var isCloseSystemDialogsReceiverRegistered = false
+    private var attachJob: Job? = null
 
     override fun onCreate() {
         savedStateRegistryController.performAttach()
         savedStateRegistryController.performRestore(null)
         super.onCreate()
-        registerCloseSystemDialogsReceiver()
-        showOverlay()
     }
 
     override fun onBind(intent: Intent): IBinder? {
@@ -72,14 +70,29 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
         return null
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val result = super.onStartCommand(intent, flags, startId)
+        showOverlay(intent.requestedDisplayId())
+        return result
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateOverlayLayout()
+    }
+
     override fun onDestroy() {
-        unregisterCloseSystemDialogsReceiver()
         removeOverlay()
         super.onDestroy()
     }
 
-    private fun showOverlay() {
-        if (overlayView != null) return
+    private fun showOverlay(displayId: Int) {
+        if (overlayView != null || attachJob != null) return
+
+        val windowContext = createOverlayWindowContext(displayId)
+        val windowManager = windowContext.getSystemService(WindowManager::class.java)
+        overlayWindowContext = windowContext
+        overlayWindowManager = windowManager
 
         val viewModel = DeckOverlayViewModel(
             useCases = appContainer.useCases,
@@ -89,8 +102,9 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
         overlayViewModel = viewModel
 
         val rootView = DeckOverlayRootView(
-            context = this,
+            context = windowContext,
             onBackPressed = viewModel::goBack,
+            onOutsideTouch = ::finishOverlay,
         ).apply {
             setViewTreeLifecycleOwner(this@DeckOverlayService)
             setViewTreeSavedStateRegistryOwner(this@DeckOverlayService)
@@ -98,7 +112,7 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
             isFocusableInTouchMode = true
         }
 
-        val composeView = ComposeView(this).apply {
+        val composeView = ComposeView(windowContext).apply {
             setViewTreeLifecycleOwner(this@DeckOverlayService)
             setViewTreeSavedStateRegistryOwner(this@DeckOverlayService)
             setContent {
@@ -124,9 +138,9 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
         )
 
         val overlayHandPreference = appContainer.useCases.observeOverlayHandPreference().value
-        val displayMetrics = resources.displayMetrics
+        val displayMetrics = windowContext.resources.displayMetrics
         val overlayPanelLayout = OverlayPanelLayoutPolicy.layout(
-            screenWidthPx = displayMetrics.widthPixels,
+            screenWidthPx = windowManager.currentWindowMetrics.bounds.width(),
             density = displayMetrics.density,
             overlayHandPreference = overlayHandPreference,
         )
@@ -135,17 +149,27 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = overlayPanelGravity(overlayPanelLayout.anchor)
             x = overlayPanelLayout.horizontalMarginPx
         }
+        overlayLayoutParams = params
 
-        if (!addOverlayView(rootView, params)) return
+        attachJob = lifecycleScope.launch {
+            withTimeoutOrNull(350L) {
+                viewModel.uiState.first { it.isReady }
+            }
+            attachJob = null
+            if (isFinishingOverlay || overlayView != null) return@launch
 
-        overlayView = rootView
-        rootView.post { rootView.requestFocus() }
+            if (!addOverlayView(windowManager, rootView, params)) return@launch
+
+            overlayView = rootView
+            rootView.post { rootView.requestFocus() }
+        }
     }
 
     private fun overlayPanelGravity(anchor: OverlayPanelAnchor): Int {
@@ -156,6 +180,7 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
     }
 
     private fun addOverlayView(
+        windowManager: WindowManager,
         rootView: View,
         params: WindowManager.LayoutParams,
     ): Boolean {
@@ -185,7 +210,10 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
-        startActivity(intent)
+        val options = ActivityOptions.makeBasic().apply {
+            launchDisplayId = overlayWindowContext?.display?.displayId ?: Display.DEFAULT_DISPLAY
+        }
+        startActivity(intent, options.toBundle())
         stopSelf()
     }
 
@@ -197,34 +225,60 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
     }
 
     private fun removeOverlay() {
+        attachJob?.cancel()
+        attachJob = null
+
         overlayViewModel?.clear()
         overlayViewModel = null
 
-        val view = overlayView ?: return
+        val view = overlayView
         overlayView = null
+        val windowManager = overlayWindowManager
+        if (view != null) {
+            runCatching {
+                windowManager?.removeView(view)
+            }
+        }
+        overlayLayoutParams = null
+        overlayWindowManager = null
+        overlayWindowContext = null
+    }
+
+    private fun updateOverlayLayout() {
+        val view = overlayView ?: return
+        val windowContext = overlayWindowContext ?: return
+        val windowManager = overlayWindowManager ?: return
+        val params = overlayLayoutParams ?: return
+        val overlayHandPreference = appContainer.useCases.observeOverlayHandPreference().value
+        val displayMetrics = windowContext.resources.displayMetrics
+        val overlayPanelLayout = OverlayPanelLayoutPolicy.layout(
+            screenWidthPx = windowManager.currentWindowMetrics.bounds.width(),
+            density = displayMetrics.density,
+            overlayHandPreference = overlayHandPreference,
+        )
+
+        params.width = overlayPanelLayout.widthPx
+        params.gravity = overlayPanelGravity(overlayPanelLayout.anchor)
+        params.x = overlayPanelLayout.horizontalMarginPx
         runCatching {
-            windowManager.removeView(view)
+            windowManager.updateViewLayout(view, params)
         }
     }
 
-    private fun registerCloseSystemDialogsReceiver() {
-        if (isCloseSystemDialogsReceiverRegistered) return
-        val filter = IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(closeSystemDialogsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(closeSystemDialogsReceiver, filter)
-        }
-        isCloseSystemDialogsReceiverRegistered = true
+    private fun createOverlayWindowContext(displayId: Int): Context {
+        val displayManager = getSystemService(DisplayManager::class.java)
+        val display = displayManager.getDisplay(displayId)
+            ?: displayManager.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: return this
+        return createDisplayContext(display).createWindowContext(
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            null,
+        )
     }
 
-    private fun unregisterCloseSystemDialogsReceiver() {
-        if (!isCloseSystemDialogsReceiverRegistered) return
-        runCatching {
-            unregisterReceiver(closeSystemDialogsReceiver)
-        }
-        isCloseSystemDialogsReceiverRegistered = false
+    private fun Intent?.requestedDisplayId(): Int {
+        return this?.getIntExtra(EXTRA_DISPLAY_ID, Display.DEFAULT_DISPLAY)
+            ?: Display.DEFAULT_DISPLAY
     }
 
     private fun showToast(message: String) {
@@ -234,6 +288,7 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
     private class DeckOverlayRootView(
         context: Context,
         private val onBackPressed: () -> Unit,
+        private val onOutsideTouch: () -> Unit,
     ) : FrameLayout(context) {
         override fun dispatchKeyEvent(event: KeyEvent): Boolean {
             if (event.keyCode == KeyEvent.KEYCODE_BACK) {
@@ -244,11 +299,25 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
             }
             return super.dispatchKeyEvent(event)
         }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                onOutsideTouch()
+                return true
+            }
+            return super.onTouchEvent(event)
+        }
     }
 
     companion object {
+        private const val EXTRA_DISPLAY_ID = "overlay_display_id"
+
         fun start(context: Context) {
-            context.startService(Intent(context, DeckOverlayService::class.java))
+            val displayId = context.display?.displayId ?: Display.DEFAULT_DISPLAY
+            val intent = Intent(context, DeckOverlayService::class.java).apply {
+                putExtra(EXTRA_DISPLAY_ID, displayId)
+            }
+            context.startService(intent)
         }
     }
 }

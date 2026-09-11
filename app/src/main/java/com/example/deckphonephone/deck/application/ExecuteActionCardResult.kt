@@ -13,4 +13,6 @@ sealed interface ExecuteActionCardResult {
     data object BluetoothAutomationAlreadyRunning : ExecuteActionCardResult
     data object BluetoothDeviceAddressBlank : ExecuteActionCardResult
     data object BluetoothAutomationFailed : ExecuteActionCardResult
+    data object OpenedWirelessDebuggingSettings : ExecuteActionCardResult
+    data object WirelessDebuggingSettingsOpenFailed : ExecuteActionCardResult
 }

@@ -8,7 +8,14 @@ data class DeckOverlayUiState(
     val isCategoriesLoading: Boolean = true,
     val selectedCategoryId: Long? = null,
     val actionCards: List<ActionCard> = emptyList(),
+    val rootActionCards: List<ActionCard> = emptyList(),
     val connectedBluetoothActionCardIds: Set<Long> = emptySet(),
     val isActionCardsLoading: Boolean = false,
     val message: String? = null,
-)
+) {
+    val isReady: Boolean
+        get() = !isCategoriesLoading
+
+    val homeTiles: List<HomeOverlayTile>
+        get() = buildHomeOverlayTiles(categories, rootActionCards)
+}

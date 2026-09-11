@@ -5,4 +5,5 @@ data class DeckCategory(
     val name: String,
     val description: String = "",
     val isEnabled: Boolean = true,
+    val orderIndex: Int = 0,
 )

@@ -8,11 +8,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DeckDao {
-    @Query("SELECT * FROM categories ORDER BY id ASC")
+    @Query("SELECT * FROM categories ORDER BY order_index ASC, id ASC")
     fun observeCategories(): Flow<List<CategoryEntity>>
 
-    @Query("SELECT * FROM action_cards WHERE category_id = :categoryId ORDER BY id ASC")
+    @Query("SELECT * FROM action_cards WHERE category_id = :categoryId ORDER BY order_index ASC, id ASC")
     fun observeActionCards(categoryId: Long): Flow<List<ActionCardEntity>>
+
+    @Query("SELECT * FROM action_cards WHERE category_id IS NULL ORDER BY order_index ASC, id ASC")
+    fun observeRootActionCards(): Flow<List<ActionCardEntity>>
 
     @Insert
     suspend fun insertCategory(category: CategoryEntity): Long
@@ -25,6 +28,21 @@ interface DeckDao {
 
     @Update
     suspend fun updateActionCard(card: ActionCardEntity)
+
+    @Query("UPDATE categories SET order_index = :orderIndex WHERE id = :id")
+    suspend fun updateCategoryOrder(id: Long, orderIndex: Int)
+
+    @Query("UPDATE action_cards SET order_index = :orderIndex WHERE id = :id")
+    suspend fun updateActionCardOrder(id: Long, orderIndex: Int)
+
+    @Query("SELECT MAX(order_index) FROM categories")
+    suspend fun getMaxCategoryOrderIndex(): Int?
+
+    @Query("SELECT MAX(order_index) FROM action_cards WHERE category_id = :categoryId")
+    suspend fun getMaxActionCardOrderIndex(categoryId: Long): Int?
+
+    @Query("SELECT MAX(order_index) FROM action_cards WHERE category_id IS NULL")
+    suspend fun getMaxRootActionCardOrderIndex(): Int?
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteCategory(id: Long)

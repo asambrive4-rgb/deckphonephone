@@ -10,6 +10,8 @@ import com.example.deckphonephone.deck.application.CreateBluetoothDeviceActionCa
 import com.example.deckphonephone.deck.application.CreateCategoryUseCase
 import com.example.deckphonephone.deck.application.CreateTextActionCardUseCase
 import com.example.deckphonephone.deck.application.CreateWebActionCardUseCase
+import com.example.deckphonephone.deck.application.CreateWirelessDebuggingActionCardUseCase
+import com.example.deckphonephone.deck.application.AppPreferenceRepository
 import com.example.deckphonephone.deck.application.DeckColorTheme
 import com.example.deckphonephone.deck.application.DeckRepository
 import com.example.deckphonephone.deck.application.DeckUseCases
@@ -23,6 +25,7 @@ import com.example.deckphonephone.deck.application.ObserveColorThemeUseCase
 import com.example.deckphonephone.deck.application.ObserveConnectedBluetoothDevicesUseCase
 import com.example.deckphonephone.deck.application.ObserveDarkThemeUseCase
 import com.example.deckphonephone.deck.application.ObserveOverlayHandPreferenceUseCase
+import com.example.deckphonephone.deck.application.ObserveRootActionCardsUseCase
 import com.example.deckphonephone.deck.application.OpenUrlPort
 import com.example.deckphonephone.deck.application.OverlayHandPreference
 import com.example.deckphonephone.deck.application.OpenUrlResult
@@ -32,11 +35,13 @@ import com.example.deckphonephone.deck.application.SetActionCardEnabledUseCase
 import com.example.deckphonephone.deck.application.SetColorThemeUseCase
 import com.example.deckphonephone.deck.application.SetDarkThemeUseCase
 import com.example.deckphonephone.deck.application.SetOverlayHandPreferenceUseCase
-import com.example.deckphonephone.deck.application.AppPreferenceRepository
 import com.example.deckphonephone.deck.application.UpdateBluetoothDeviceActionCardUseCase
 import com.example.deckphonephone.deck.application.UpdateCategoryUseCase
 import com.example.deckphonephone.deck.application.UpdateTextActionCardUseCase
 import com.example.deckphonephone.deck.application.UpdateWebActionCardUseCase
+import com.example.deckphonephone.deck.application.UpdateWirelessDebuggingActionCardUseCase
+import com.example.deckphonephone.deck.application.WirelessDebuggingSettingsPort
+import com.example.deckphonephone.deck.application.WirelessDebuggingSettingsResult
 import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.ActionCardOperation
 import com.example.deckphonephone.deck.domain.DeckCategory
@@ -203,6 +208,118 @@ class DeckOverlayViewModelTest {
 
         viewModel.clear()
     }
+
+    @Test
+    fun `home screen contains both categories and action cards in homeTiles`() {
+        val card = textCard()
+        val viewModel = DeckOverlayViewModel(
+            useCases = FakeDeckRepository(
+                actionCardsFlow = flowOf(emptyList()),
+                rootActionCardsFlow = flowOf(listOf(card)),
+            ).toUseCases(),
+            onFinished = {},
+            onTransientMessage = {},
+            dispatcher = Dispatchers.Unconfined,
+        )
+
+        val state = viewModel.uiState.value
+        assertEquals(null, state.selectedCategoryId)
+        assertEquals(1, state.categories.size)
+        assertEquals(listOf(card), state.rootActionCards)
+
+        val tiles = state.homeTiles
+        assertEquals(2, tiles.size)
+        assertTrue(tiles[0] is HomeOverlayTile.CategoryTile)
+        assertEquals(1L, (tiles[0] as HomeOverlayTile.CategoryTile).category.id)
+        assertTrue(tiles[1] is HomeOverlayTile.ActionCardTile)
+        assertEquals(card.id, (tiles[1] as HomeOverlayTile.ActionCardTile).card.id)
+
+        viewModel.clear()
+    }
+
+    @Test
+    fun `executing action card from home screen finishes overlay`() {
+        var finished = false
+        val card = textCard()
+        val viewModel = DeckOverlayViewModel(
+            useCases = FakeDeckRepository(
+                actionCardsFlow = flowOf(emptyList()),
+                rootActionCardsFlow = flowOf(listOf(card)),
+            ).toUseCases(),
+            onFinished = { finished = true },
+            onTransientMessage = {},
+            dispatcher = Dispatchers.Unconfined,
+        )
+
+        assertEquals(null, viewModel.uiState.value.selectedCategoryId)
+        viewModel.executeActionCard(card)
+
+        assertTrue(finished)
+        viewModel.clear()
+    }
+
+    @Test
+    fun `connected bluetooth action card on home screen is recognized in connectedBluetoothActionCardIds`() {
+        val card = bluetoothCard()
+        val connectedDevice = ConnectedBluetoothDevice(
+            name = "Buds",
+            address = "AC:80:0A:20:CB:AF",
+        )
+        val viewModel = DeckOverlayViewModel(
+            useCases = FakeDeckRepository(
+                actionCardsFlow = flowOf(emptyList()),
+                rootActionCardsFlow = flowOf(listOf(card)),
+            ).toUseCases(
+                connectedDevicesFlow = flowOf(listOf(connectedDevice)),
+            ),
+            onFinished = {},
+            onTransientMessage = {},
+            dispatcher = Dispatchers.Unconfined,
+        )
+
+        assertEquals(null, viewModel.uiState.value.selectedCategoryId)
+        assertEquals(
+            setOf(card.id),
+            viewModel.uiState.value.connectedBluetoothActionCardIds,
+        )
+
+        viewModel.clear()
+    }
+
+    @Test
+    fun `returning from category to home restores bluetooth connection state for home tiles`() {
+        val homeCard = bluetoothCard()
+        val categoryCard = textCard()
+        val connectedDevice = ConnectedBluetoothDevice(
+            name = "Buds",
+            address = "AC:80:0A:20:CB:AF",
+        )
+        val viewModel = DeckOverlayViewModel(
+            useCases = FakeDeckRepository(
+                actionCardsFlow = flowOf(listOf(categoryCard)),
+                rootActionCardsFlow = flowOf(listOf(homeCard)),
+            ).toUseCases(
+                connectedDevicesFlow = flowOf(listOf(connectedDevice)),
+            ),
+            onFinished = {},
+            onTransientMessage = {},
+            dispatcher = Dispatchers.Unconfined,
+        )
+
+        // 홈 화면에서 블루투스 카드 연결 감지
+        assertEquals(setOf(homeCard.id), viewModel.uiState.value.connectedBluetoothActionCardIds)
+
+        // 카테고리 진입: 카테고리 내부 카드(textCard)는 블루투스 카드가 아니므로 연결 ID 비어있음
+        viewModel.selectCategory(1L)
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.connectedBluetoothActionCardIds)
+
+        // 뒤로가기(홈 복귀): 홈 타일의 블루투스 연결 ID 복원됨
+        viewModel.goBack()
+        assertEquals(null, viewModel.uiState.value.selectedCategoryId)
+        assertEquals(setOf(homeCard.id), viewModel.uiState.value.connectedBluetoothActionCardIds)
+
+        viewModel.clear()
+    }
 }
 
 private fun webCard() = ActionCard(
@@ -231,6 +348,7 @@ private fun bluetoothCard() = ActionCard(
 
 private class FakeDeckRepository(
     private val actionCardsFlow: Flow<List<ActionCard>>,
+    private val rootActionCardsFlow: Flow<List<ActionCard>> = flowOf(emptyList()),
 ) : DeckRepository {
     override fun observeCategories(): Flow<List<DeckCategory>> {
         return flowOf(
@@ -247,6 +365,10 @@ private class FakeDeckRepository(
         return actionCardsFlow
     }
 
+    override fun observeRootActionCards(): Flow<List<ActionCard>> {
+        return rootActionCardsFlow
+    }
+
     override suspend fun createCategory(
         name: String,
         description: String,
@@ -254,7 +376,7 @@ private class FakeDeckRepository(
     ): DeckCategory = error("Not used")
 
     override suspend fun createActionCard(
-        categoryId: Long,
+        categoryId: Long?,
         title: String,
         description: String,
         operation: ActionCardOperation,
@@ -268,6 +390,10 @@ private class FakeDeckRepository(
     override suspend fun updateActionCard(card: ActionCard): ActionCard = error("Not used")
 
     override suspend fun deleteActionCard(actionCardId: Long) = error("Not used")
+
+    override suspend fun reorderHomeItems(items: List<com.example.deckphonephone.deck.domain.HomeSortItem>) = error("Not used")
+
+    override suspend fun reorderActionCards(cardIds: List<Long>) = error("Not used")
 }
 
 private class FakeAppPreferenceRepository : AppPreferenceRepository {
@@ -305,20 +431,24 @@ private fun DeckRepository.toUseCases(
         createTextActionCard = CreateTextActionCardUseCase(this),
         createWebActionCard = CreateWebActionCardUseCase(this),
         createBluetoothDeviceActionCard = CreateBluetoothDeviceActionCardUseCase(this),
+        createWirelessDebuggingActionCard = CreateWirelessDebuggingActionCardUseCase(this),
         listPairedBluetoothDevices = ListPairedBluetoothDevicesUseCase(EmptyPairedBluetoothDevicesPort),
         observeConnectedBluetoothDevices = ObserveConnectedBluetoothDevicesUseCase(
             FakeConnectedBluetoothDevicesPort(connectedDevicesFlow),
         ),
         observeActionCards = ObserveActionCardsUseCase(this),
+        observeRootActionCards = ObserveRootActionCardsUseCase(this),
         updateTextActionCard = UpdateTextActionCardUseCase(this),
         updateWebActionCard = UpdateWebActionCardUseCase(this),
         updateBluetoothDeviceActionCard = UpdateBluetoothDeviceActionCardUseCase(this),
+        updateWirelessDebuggingActionCard = UpdateWirelessDebuggingActionCardUseCase(this),
         deleteActionCard = DeleteActionCardUseCase(this),
         setActionCardEnabled = SetActionCardEnabledUseCase(this),
         executeActionCard = ExecuteActionCardUseCase(
             openUrlPort = AlwaysSuccessfulOpenUrlPort,
             copyTextPort = AlwaysSuccessfulCopyTextPort,
             bluetoothDeviceActionPort = AlwaysSuccessfulBluetoothDeviceActionPort,
+            wirelessDebuggingSettingsPort = AlwaysSuccessfulWirelessDebuggingSettingsPort,
         ),
         observeDarkTheme = ObserveDarkThemeUseCase(appPreferenceRepository),
         setDarkTheme = SetDarkThemeUseCase(appPreferenceRepository),
@@ -326,6 +456,8 @@ private fun DeckRepository.toUseCases(
         setColorTheme = SetColorThemeUseCase(appPreferenceRepository),
         observeOverlayHandPreference = ObserveOverlayHandPreferenceUseCase(appPreferenceRepository),
         setOverlayHandPreference = SetOverlayHandPreferenceUseCase(appPreferenceRepository),
+        reorderHomeItems = com.example.deckphonephone.deck.application.ReorderHomeItemsUseCase(this),
+        reorderActionCards = com.example.deckphonephone.deck.application.ReorderActionCardsUseCase(this),
     )
 }
 
@@ -356,4 +488,9 @@ private object AlwaysSuccessfulBluetoothDeviceActionPort : BluetoothDeviceAction
         deviceName: String,
         deviceAddress: String,
     ): BluetoothDeviceActionResult = BluetoothDeviceActionResult.Started
+}
+
+private object AlwaysSuccessfulWirelessDebuggingSettingsPort : WirelessDebuggingSettingsPort {
+    override suspend fun openWirelessDebuggingSettings(): WirelessDebuggingSettingsResult =
+        WirelessDebuggingSettingsResult.Success
 }

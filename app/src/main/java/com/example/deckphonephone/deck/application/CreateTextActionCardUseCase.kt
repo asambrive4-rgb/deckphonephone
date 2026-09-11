@@ -7,7 +7,7 @@ class CreateTextActionCardUseCase(
     private val repository: DeckRepository,
 ) {
     suspend operator fun invoke(
-        categoryId: Long,
+        categoryId: Long?,
         title: String,
         text: String,
     ): DeckResult<ActionCard> {

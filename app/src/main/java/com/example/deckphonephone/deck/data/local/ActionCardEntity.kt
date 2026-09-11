@@ -22,7 +22,7 @@ data class ActionCardEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     @ColumnInfo(name = "category_id")
-    val categoryId: Long,
+    val categoryId: Long? = null,
     val title: String,
     val description: String = "",
     @ColumnInfo(name = "action_type")
@@ -37,6 +37,8 @@ data class ActionCardEntity(
     val bluetoothDeviceAddress: String? = null,
     @ColumnInfo(name = "is_enabled")
     val isEnabled: Boolean = true,
+    @ColumnInfo(name = "order_index")
+    val orderIndex: Int = 0,
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis(),
 )

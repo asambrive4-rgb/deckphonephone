@@ -65,11 +65,23 @@ class DeckSettingViewModel(
             }
         }
         viewModelScope.launch(dispatcher) {
+            useCases.observeRootActionCards().collect { rootCards ->
+                _uiState.update { state ->
+                    val displayedCards = if (state.selectedCategoryId == null) rootCards else state.actionCards
+                    state.copy(
+                        rootActionCards = rootCards,
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(displayedCards),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
             useCases.observeConnectedBluetoothDevices().collect { devices ->
                 connectedBluetoothDevices = devices
                 _uiState.update { state ->
+                    val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
                     state.copy(
-                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(state.actionCards),
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(displayedCards),
                     )
                 }
             }
@@ -80,8 +92,16 @@ class DeckSettingViewModel(
         _uiState.update { it.copy(categoryNameInput = value) }
     }
 
+    fun requestCreateChoice() {
+        _uiState.update { it.copy(isCreateChoiceOpen = true, message = null) }
+    }
+
+    fun dismissCreateChoice() {
+        _uiState.update { it.copy(isCreateChoiceOpen = false) }
+    }
+
     fun requestCreateCategory() {
-        _uiState.update { it.copy(isCreatingCategory = true, message = null) }
+        _uiState.update { it.copy(isCreatingCategory = true, isCreateChoiceOpen = false, message = null) }
     }
 
     fun dismissCreateCategory() {
@@ -89,7 +109,7 @@ class DeckSettingViewModel(
     }
 
     fun requestCreateActionCard() {
-        _uiState.update { it.copy(isCreatingActionCard = true, message = null) }
+        _uiState.update { it.copy(isCreatingActionCard = true, isCreateChoiceOpen = false, message = null) }
     }
 
     fun dismissCreateActionCard() {
@@ -118,12 +138,23 @@ class DeckSettingViewModel(
 
     fun setOverlayRightHanded(isRightHanded: Boolean) {
         viewModelScope.launch(dispatcher) {
-            val overlayHandPreference = if (isRightHanded) {
-                OverlayHandPreference.Right
-            } else {
-                OverlayHandPreference.Left
-            }
-            useCases.setOverlayHandPreference(overlayHandPreference)
+            useCases.setOverlayHandPreference(
+                if (isRightHanded) OverlayHandPreference.Right else OverlayHandPreference.Left,
+            )
+        }
+    }
+
+    fun reorderHomeTiles(tiles: List<HomeOverlayTile>) {
+        val sortItems = tiles.map { it.toSortItem() }
+        viewModelScope.launch(dispatcher) {
+            useCases.reorderHomeItems(sortItems)
+        }
+    }
+
+    fun reorderActionCards(cards: List<ActionCard>) {
+        val cardIds = cards.map { it.id }
+        viewModelScope.launch(dispatcher) {
+            useCases.reorderActionCards(cardIds)
         }
     }
 
@@ -239,7 +270,7 @@ class DeckSettingViewModel(
             it.copy(
                 selectedCategoryId = null,
                 actionCards = emptyList(),
-                connectedBluetoothActionCardIds = emptySet(),
+                connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(it.rootActionCards),
                 isActionCardsLoading = false,
                 actionCardTitleInput = "",
                 actionCardPayloadInput = "",
@@ -262,6 +293,11 @@ class DeckSettingViewModel(
             state.copy(
                 selectedActionCardType = type,
                 actionCardPayloadInput = "",
+                actionCardTitleInput = if (type == ActionCardType.WirelessDebugging && state.actionCardTitleInput.isBlank()) {
+                    "무선 디버깅"
+                } else {
+                    state.actionCardTitleInput
+                },
                 selectedBluetoothDevice = if (type == ActionCardType.Bluetooth) {
                     state.selectedBluetoothDevice
                 } else {
@@ -327,10 +363,6 @@ class DeckSettingViewModel(
     fun createActionCard() {
         val state = _uiState.value
         val categoryId = state.selectedCategoryId
-        if (categoryId == null) {
-            showError(DeckError.CategoryNotSelected)
-            return
-        }
 
         viewModelScope.launch(dispatcher) {
             val result = when (state.selectedActionCardType) {
@@ -350,6 +382,11 @@ class DeckSettingViewModel(
                     categoryId = categoryId,
                     title = state.actionCardTitleInput,
                     device = state.selectedBluetoothDevice,
+                )
+
+                ActionCardType.WirelessDebugging -> useCases.createWirelessDebuggingActionCard(
+                    categoryId = categoryId,
+                    title = state.actionCardTitleInput.ifBlank { "무선 디버깅" },
                 )
             }
 
@@ -398,6 +435,11 @@ class DeckSettingViewModel(
             state.copy(
                 editingActionCard = editingActionCard.copy(
                     selectedActionCardType = type,
+                    title = if (type == ActionCardType.WirelessDebugging && editingActionCard.title.isBlank()) {
+                        "무선 디버깅"
+                    } else {
+                        editingActionCard.title
+                    },
                     payload = if (editingActionCard.selectedActionCardType == type) editingActionCard.payload else "",
                     selectedBluetoothDevice = if (type == ActionCardType.Bluetooth) {
                         editingActionCard.selectedBluetoothDevice
@@ -447,6 +489,11 @@ class DeckSettingViewModel(
                     card = enabledCard,
                     title = editState.title,
                     device = editState.selectedBluetoothDevice,
+                )
+
+                ActionCardType.WirelessDebugging -> useCases.updateWirelessDebuggingActionCard(
+                    card = enabledCard,
+                    title = editState.title.ifBlank { "무선 디버깅" },
                 )
             }
 

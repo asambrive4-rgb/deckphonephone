@@ -338,5 +338,6 @@ internal fun ActionCardOperation.deckLabel(): String {
         is ActionCardOperation.CopyText -> "문구"
         is ActionCardOperation.OpenUrl -> "웹사이트"
         is ActionCardOperation.BluetoothDevice -> "블루투스"
+        is ActionCardOperation.WirelessDebugging -> "무선 디버깅"
     }
 }

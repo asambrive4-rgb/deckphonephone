@@ -11,7 +11,9 @@ data class DeckSettingUiState(
     val isCategoriesLoading: Boolean = true,
     val selectedCategoryId: Long? = null,
     val actionCards: List<ActionCard> = emptyList(),
+    val rootActionCards: List<ActionCard> = emptyList(),
     val isActionCardsLoading: Boolean = false,
+    val isCreateChoiceOpen: Boolean = false,
     val categoryNameInput: String = "",
     val isCreatingCategory: Boolean = false,
     val actionCardTitleInput: String = "",
@@ -30,7 +32,10 @@ data class DeckSettingUiState(
     val editingActionCard: ActionCardEditState? = null,
     val deleteTarget: DeleteTarget? = null,
     val message: String? = null,
-)
+) {
+    val homeTiles: List<HomeOverlayTile>
+        get() = buildHomeOverlayTiles(categories, rootActionCards)
+}
 
 data class CategoryEditState(
     val categoryId: Long,
@@ -50,6 +55,7 @@ enum class ActionCardType {
     Text,
     Web,
     Bluetooth,
+    WirelessDebugging,
 }
 
 sealed interface DeleteTarget {

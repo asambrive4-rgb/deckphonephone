@@ -22,16 +22,26 @@ class RoomDeckRepository(
         }
     }
 
+    override fun observeRootActionCards(): Flow<List<ActionCard>> {
+        return dao.observeRootActionCards().map { actionCards ->
+            actionCards.map { it.toDomain() }
+        }
+    }
+
     override suspend fun createCategory(
         name: String,
         description: String,
         isEnabled: Boolean,
     ): DeckCategory {
+        val maxCategoryOrder = dao.getMaxCategoryOrderIndex() ?: -1
+        val maxRootOrder = dao.getMaxRootActionCardOrderIndex() ?: -1
+        val nextOrder = maxOf(maxCategoryOrder, maxRootOrder) + 1
         val id = dao.insertCategory(
             newCategoryEntity(
                 name = name,
                 description = description,
                 isEnabled = isEnabled,
+                orderIndex = nextOrder,
             ),
         )
         return requireNotNull(dao.getCategory(id)) {
@@ -40,12 +50,19 @@ class RoomDeckRepository(
     }
 
     override suspend fun createActionCard(
-        categoryId: Long,
+        categoryId: Long?,
         title: String,
         description: String,
         operation: ActionCardOperation,
         isEnabled: Boolean,
     ): ActionCard {
+        val nextOrder = if (categoryId == null) {
+            val maxCategoryOrder = dao.getMaxCategoryOrderIndex() ?: -1
+            val maxRootOrder = dao.getMaxRootActionCardOrderIndex() ?: -1
+            maxOf(maxCategoryOrder, maxRootOrder) + 1
+        } else {
+            (dao.getMaxActionCardOrderIndex(categoryId) ?: -1) + 1
+        }
         val id = dao.insertActionCard(
             newActionCardEntity(
                 categoryId = categoryId,
@@ -53,6 +70,7 @@ class RoomDeckRepository(
                 description = description,
                 operation = operation,
                 isEnabled = isEnabled,
+                orderIndex = nextOrder,
             ),
         )
         return requireNotNull(dao.getActionCard(id)) {
@@ -69,6 +87,7 @@ class RoomDeckRepository(
                 name = category.name,
                 description = category.description,
                 isEnabled = category.isEnabled,
+                orderIndex = category.orderIndex,
             ),
         )
         return requireNotNull(dao.getCategory(category.id)) {
@@ -96,6 +115,25 @@ class RoomDeckRepository(
         dao.deleteActionCard(actionCardId)
     }
 
+    override suspend fun reorderHomeItems(items: List<com.example.deckphonephone.deck.domain.HomeSortItem>) {
+        items.forEachIndexed { index, item ->
+            when (item) {
+                is com.example.deckphonephone.deck.domain.HomeSortItem.Category -> {
+                    dao.updateCategoryOrder(item.id, index)
+                }
+                is com.example.deckphonephone.deck.domain.HomeSortItem.ActionCard -> {
+                    dao.updateActionCardOrder(item.id, index)
+                }
+            }
+        }
+    }
+
+    override suspend fun reorderActionCards(cardIds: List<Long>) {
+        cardIds.forEachIndexed { index, id ->
+            dao.updateActionCardOrder(id, index)
+        }
+    }
+
     private fun ActionCard.toUpdatedEntity(existing: ActionCardEntity): ActionCardEntity {
         return when (val operation = operation) {
             is ActionCardOperation.CopyText -> existing.copy(
@@ -108,6 +146,7 @@ class RoomDeckRepository(
                 bluetoothDeviceName = null,
                 bluetoothDeviceAddress = null,
                 isEnabled = isEnabled,
+                orderIndex = orderIndex,
             )
 
             is ActionCardOperation.OpenUrl -> existing.copy(
@@ -120,6 +159,7 @@ class RoomDeckRepository(
                 bluetoothDeviceName = null,
                 bluetoothDeviceAddress = null,
                 isEnabled = isEnabled,
+                orderIndex = orderIndex,
             )
 
             is ActionCardOperation.BluetoothDevice -> existing.copy(
@@ -132,6 +172,20 @@ class RoomDeckRepository(
                 bluetoothDeviceName = operation.deviceName,
                 bluetoothDeviceAddress = operation.deviceAddress,
                 isEnabled = isEnabled,
+                orderIndex = orderIndex,
+            )
+
+            ActionCardOperation.WirelessDebugging -> existing.copy(
+                categoryId = categoryId,
+                title = title,
+                description = description,
+                operationType = OPERATION_WIRELESS_DEBUGGING,
+                textValue = null,
+                urlValue = null,
+                bluetoothDeviceName = null,
+                bluetoothDeviceAddress = null,
+                isEnabled = isEnabled,
+                orderIndex = orderIndex,
             )
         }
     }

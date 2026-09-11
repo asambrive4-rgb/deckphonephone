@@ -7,7 +7,7 @@ class CreateBluetoothDeviceActionCardUseCase(
     private val repository: DeckRepository,
 ) {
     suspend operator fun invoke(
-        categoryId: Long,
+        categoryId: Long?,
         title: String,
         device: PairedBluetoothDevice?,
     ): DeckResult<ActionCard> {

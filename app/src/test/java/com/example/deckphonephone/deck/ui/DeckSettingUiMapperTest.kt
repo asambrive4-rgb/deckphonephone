@@ -40,6 +40,31 @@ class DeckSettingUiMapperTest {
     }
 
     @Test
+    fun `wireless debugging card maps to edit form state`() {
+        val card = ActionCard(
+            id = 20L,
+            categoryId = 1L,
+            title = "무선 디버깅",
+            operation = ActionCardOperation.WirelessDebugging,
+            isEnabled = true,
+        )
+
+        val editState = card.toActionCardEditState()
+
+        assertEquals(
+            ActionCardEditState(
+                actionCardId = 20L,
+                title = "무선 디버깅",
+                payload = "",
+                selectedActionCardType = ActionCardType.WirelessDebugging,
+                selectedBluetoothDevice = null,
+                isEnabled = true,
+            ),
+            editState,
+        )
+    }
+
+    @Test
     fun `deck errors map to setting messages`() {
         assertEquals(
             "카테고리 이름을 입력해 주세요.",

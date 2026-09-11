@@ -39,6 +39,7 @@ class DeckEntryPointRouter : ComponentActivity() {
     private var isWaitingForOverlayPermissionResult = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        disableTransitionAnimation()
         super.onCreate(savedInstanceState)
         handleEntryPoint(intent)
     }
@@ -190,13 +191,18 @@ class DeckEntryPointRouter : ComponentActivity() {
     }
 
     private fun closeRouterTask() {
-        finishAndRemoveTask()
+        finish()
         disableTransitionAnimation()
     }
 
     @Suppress("DEPRECATION")
     private fun disableTransitionAnimation() {
-        overridePendingTransition(0, 0)
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            overridePendingTransition(0, 0)
+        }
     }
 
     private fun shouldCloseSettingsAfterStop(): Boolean {

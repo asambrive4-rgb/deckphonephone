@@ -1,5 +1,10 @@
 package com.example.deckphonephone.deck.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +20,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -55,8 +62,6 @@ fun DeckOverlayScreen(
         }
     }
 
-    if (uiState.isCategoriesLoading) return
-
     DeckOverlayScreenContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -64,6 +69,8 @@ fun DeckOverlayScreen(
         onBack = viewModel::goBack,
         onClose = viewModel::close,
         onActionCardClicked = viewModel::executeActionCard,
+        onReorderHomeTiles = viewModel::reorderHomeTiles,
+        onReorderActionCards = viewModel::reorderActionCards,
         onSettingsClicked = onSettingsClicked,
         modifier = modifier,
     )
@@ -77,6 +84,8 @@ private fun DeckOverlayScreenContent(
     onBack: () -> Unit,
     onClose: () -> Unit,
     onActionCardClicked: (ActionCard) -> Unit,
+    onReorderHomeTiles: (List<HomeOverlayTile>) -> Unit,
+    onReorderActionCards: (List<ActionCard>) -> Unit,
     onSettingsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,19 +132,32 @@ private fun DeckOverlayScreenContent(
                         onSettingsClicked = onSettingsClicked,
                         onClose = onClose,
                     )
-                    if (selectedCategory == null) {
-                        CategoryGrid(
-                            categories = uiState.categories,
-                            onCategorySelected = onCategorySelected,
-                            onEmptyClicked = onSettingsClicked,
-                        )
-                    } else {
-                        ActionCardGrid(
-                            actionCards = uiState.actionCards,
-                            connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
-                            onActionCardClicked = onActionCardClicked,
-                            onEmptyClicked = onSettingsClicked,
-                        )
+                    AnimatedContent(
+                        targetState = selectedCategory,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(120)) togetherWith
+                                fadeOut(animationSpec = tween(90))
+                        },
+                        label = "OverlayContentTransition",
+                    ) { targetCategory ->
+                        if (targetCategory == null) {
+                            HomeOverlayGrid(
+                                tiles = uiState.homeTiles,
+                                connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
+                                onCategorySelected = onCategorySelected,
+                                onActionCardClicked = onActionCardClicked,
+                                onReorderHomeTiles = onReorderHomeTiles,
+                                onEmptyClicked = onSettingsClicked,
+                            )
+                        } else {
+                            ActionCardGrid(
+                                actionCards = uiState.actionCards,
+                                connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
+                                onActionCardClicked = onActionCardClicked,
+                                onReorderActionCards = onReorderActionCards,
+                                onEmptyClicked = onSettingsClicked,
+                            )
+                        }
                     }
                 }
                 SnackbarHost(
@@ -196,19 +218,32 @@ private fun OverlayHeader(
 }
 
 @Composable
-private fun CategoryGrid(
-    categories: List<DeckCategory>,
+private fun HomeOverlayGrid(
+    tiles: List<HomeOverlayTile>,
+    connectedBluetoothActionCardIds: Set<Long>,
     onCategorySelected: (Long) -> Unit,
+    onActionCardClicked: (ActionCard) -> Unit,
+    onReorderHomeTiles: (List<HomeOverlayTile>) -> Unit,
     onEmptyClicked: () -> Unit,
 ) {
+    val gridState = rememberLazyGridState()
+    val reorderState = rememberReorderableGridState(
+        gridState = gridState,
+        items = tiles,
+        onReorder = onReorderHomeTiles,
+    )
+
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 88.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.heightIn(max = 474.dp),
+        modifier = Modifier
+            .heightIn(max = 474.dp)
+            .reorderableGrid(reorderState),
     ) {
-        if (categories.isEmpty()) {
+        if (tiles.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 DeckEmptyCard(
                     text = "+ 카테고리 추가",
@@ -216,11 +251,28 @@ private fun CategoryGrid(
                 )
             }
         }
-        items(categories, key = { it.id }) { category ->
-            OverlayCategoryCard(
-                category = category,
-                onClick = { onCategorySelected(category.id) },
-            )
+        itemsIndexed(reorderState.items, key = { _, tile -> tile.key }) { index, tile ->
+            Box(
+                modifier = Modifier
+                    .animateItem()
+                    .reorderableItem(reorderState, index),
+            ) {
+                when (tile) {
+                    is HomeOverlayTile.CategoryTile -> {
+                        OverlayCategoryCard(
+                            category = tile.category,
+                            onClick = { onCategorySelected(tile.category.id) },
+                        )
+                    }
+                    is HomeOverlayTile.ActionCardTile -> {
+                        OverlayActionCard(
+                            card = tile.card,
+                            isConnectedBluetoothCard = tile.card.id in connectedBluetoothActionCardIds,
+                            onClick = onActionCardClicked,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -230,14 +282,25 @@ private fun ActionCardGrid(
     actionCards: List<ActionCard>,
     connectedBluetoothActionCardIds: Set<Long>,
     onActionCardClicked: (ActionCard) -> Unit,
+    onReorderActionCards: (List<ActionCard>) -> Unit,
     onEmptyClicked: () -> Unit,
 ) {
+    val gridState = rememberLazyGridState()
+    val reorderState = rememberReorderableGridState(
+        gridState = gridState,
+        items = actionCards,
+        onReorder = onReorderActionCards,
+    )
+
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 88.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.heightIn(max = 474.dp),
+        modifier = Modifier
+            .heightIn(max = 474.dp)
+            .reorderableGrid(reorderState),
     ) {
         if (actionCards.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -247,12 +310,18 @@ private fun ActionCardGrid(
                 )
             }
         }
-        items(actionCards, key = { it.id }) { card ->
-            OverlayActionCard(
-                card = card,
-                isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
-                onClick = onActionCardClicked,
-            )
+        itemsIndexed(reorderState.items, key = { _, card -> card.id }) { index, card ->
+            Box(
+                modifier = Modifier
+                    .animateItem()
+                    .reorderableItem(reorderState, index),
+            ) {
+                OverlayActionCard(
+                    card = card,
+                    isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
+                    onClick = onActionCardClicked,
+                )
+            }
         }
     }
 }

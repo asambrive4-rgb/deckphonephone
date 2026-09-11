@@ -12,6 +12,7 @@ class CreateUseCaseTest {
     private val createTextActionCard = CreateTextActionCardUseCase(repository)
     private val createWebActionCard = CreateWebActionCardUseCase(repository)
     private val createBluetoothDeviceActionCard = CreateBluetoothDeviceActionCardUseCase(repository)
+    private val createWirelessDebuggingActionCard = CreateWirelessDebuggingActionCardUseCase(repository)
 
     @Test
     fun `category name is required`() = runBlocking {
@@ -112,5 +113,28 @@ class CreateUseCaseTest {
         )
 
         assertEquals(DeckResult.Failure(DeckError.BluetoothDeviceAddressBlank), result)
+    }
+
+    @Test
+    fun `wireless debugging card requires title`() = runBlocking {
+        val result = createWirelessDebuggingActionCard(
+            categoryId = 1,
+            title = " ",
+        )
+
+        assertEquals(DeckResult.Failure(DeckError.ActionCardTitleBlank), result)
+    }
+
+    @Test
+    fun `wireless debugging card creates successfully`() = runBlocking {
+        val result = createWirelessDebuggingActionCard(
+            categoryId = 1,
+            title = "무선 디버깅",
+        )
+
+        assertTrue(result is DeckResult.Success)
+        val card = (result as DeckResult.Success).value
+        assertEquals("무선 디버깅", card.title)
+        assertEquals(ActionCardOperation.WirelessDebugging, card.operation)
     }
 }

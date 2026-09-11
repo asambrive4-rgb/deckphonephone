@@ -15,6 +15,7 @@ class UpdateDeleteUseCaseTest {
     private val deleteCategory = DeleteCategoryUseCase(repository)
     private val updateTextActionCard = UpdateTextActionCardUseCase(repository)
     private val updateWebActionCard = UpdateWebActionCardUseCase(repository)
+    private val updateWirelessDebuggingActionCard = UpdateWirelessDebuggingActionCardUseCase(repository)
     private val deleteActionCard = DeleteActionCardUseCase(repository)
     private val setActionCardEnabled = SetActionCardEnabledUseCase(repository)
 
@@ -82,7 +83,7 @@ class UpdateDeleteUseCaseTest {
         val updatedCard = setActionCardEnabled(card = card, isEnabled = false)
 
         assertFalse(updatedCard.isEnabled)
-        assertFalse(repository.observeActionCards(card.categoryId).first().single().isEnabled)
+        assertFalse(repository.observeActionCards(card.categoryId!!).first().single().isEnabled)
     }
 
     @Test
@@ -119,12 +120,42 @@ class UpdateDeleteUseCaseTest {
         assertEquals(listOf(secondCard), repository.observeActionCards(category.id).first())
     }
 
+    @Test
+    fun `wireless debugging card update requires title`() = runBlocking {
+        val card = wirelessDebuggingCard()
+
+        val result = updateWirelessDebuggingActionCard(card = card, title = " ")
+
+        assertEquals(DeckResult.Failure(DeckError.ActionCardTitleBlank), result)
+    }
+
+    @Test
+    fun `wireless debugging card update stores new title`() = runBlocking {
+        val card = wirelessDebuggingCard()
+
+        val result = updateWirelessDebuggingActionCard(card = card, title = "새 무선 디버깅")
+
+        assertTrue(result is DeckResult.Success)
+        val updated = (result as DeckResult.Success).value
+        assertEquals("새 무선 디버깅", updated.title)
+        assertEquals(ActionCardOperation.WirelessDebugging, updated.operation)
+    }
+
     private suspend fun textCard(): ActionCard {
         val category = repository.createCategory(name = "Work")
         return repository.createActionCard(
             categoryId = category.id,
             title = "Reply",
             operation = ActionCardOperation.CopyText("hello"),
+        )
+    }
+
+    private suspend fun wirelessDebuggingCard(): ActionCard {
+        val category = repository.createCategory(name = "Work")
+        return repository.createActionCard(
+            categoryId = category.id,
+            title = "무선 디버깅",
+            operation = ActionCardOperation.WirelessDebugging,
         )
     }
 }

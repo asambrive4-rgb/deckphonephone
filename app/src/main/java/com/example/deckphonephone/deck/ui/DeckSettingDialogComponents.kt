@@ -1,7 +1,9 @@
 package com.example.deckphonephone.deck.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -274,6 +276,13 @@ internal fun ActionCardEditDialog(
                         isLoading = isBluetoothDevicesLoading,
                         onDeviceSelected = onBluetoothDeviceSelected,
                     )
+                } else if (editState.selectedActionCardType == ActionCardType.WirelessDebugging) {
+                    Text(
+                        text = "카드를 탭하면 무선 디버깅 설정 화면으로 이동합니다.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
                 } else {
                     OutlinedTextField(
                         value = editState.payload,
@@ -368,7 +377,10 @@ internal fun ActionCardTypeChips(
     selectedActionCardType: ActionCardType,
     onActionCardTypeChanged: (ActionCardType) -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         ActionCardType.entries.forEach { type ->
             FilterChip(
                 selected = selectedActionCardType == type,
@@ -384,6 +396,7 @@ internal fun ActionCardType.label(): String {
         ActionCardType.Text -> "문구"
         ActionCardType.Web -> "웹"
         ActionCardType.Bluetooth -> "블루투스"
+        ActionCardType.WirelessDebugging -> "무선 디버깅"
     }
 }
 
@@ -392,5 +405,6 @@ private fun ActionCardType.payloadLabel(): String {
         ActionCardType.Text -> "복사할 문구"
         ActionCardType.Web -> "열 웹페이지 주소"
         ActionCardType.Bluetooth -> "블루투스 기기"
+        ActionCardType.WirelessDebugging -> "무선 디버깅"
     }
 }

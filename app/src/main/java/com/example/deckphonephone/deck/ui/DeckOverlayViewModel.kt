@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -30,11 +31,19 @@ class DeckOverlayViewModel(
 
     init {
         scope.launch {
-            useCases.observeCategories().collect { categories ->
+            combine(
+                useCases.observeCategories(),
+                useCases.observeRootActionCards(),
+            ) { categories, rootCards ->
+                categories to rootCards
+            }.collect { (categories, rootCards) ->
                 _uiState.update { state ->
+                    val displayedCards = if (state.selectedCategoryId == null) rootCards else state.actionCards
                     state.copy(
                         categories = categories,
+                        rootActionCards = rootCards,
                         isCategoriesLoading = false,
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(displayedCards),
                     )
                 }
             }
@@ -43,8 +52,9 @@ class DeckOverlayViewModel(
             useCases.observeConnectedBluetoothDevices().collect { devices ->
                 connectedBluetoothDevices = devices
                 _uiState.update { state ->
+                    val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
                     state.copy(
-                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(state.actionCards),
+                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(displayedCards),
                     )
                 }
             }
@@ -88,6 +98,20 @@ class DeckOverlayViewModel(
         onFinished()
     }
 
+    fun reorderHomeTiles(tiles: List<HomeOverlayTile>) {
+        val sortItems = tiles.map { it.toSortItem() }
+        scope.launch {
+            useCases.reorderHomeItems(sortItems)
+        }
+    }
+
+    fun reorderActionCards(cards: List<ActionCard>) {
+        val cardIds = cards.map { it.id }
+        scope.launch {
+            useCases.reorderActionCards(cardIds)
+        }
+    }
+
     fun executeActionCard(card: ActionCard) {
         scope.launch {
             val feedback = useCases.executeActionCard(card).toOverlayExecutionFeedback()
@@ -120,7 +144,7 @@ class DeckOverlayViewModel(
             it.copy(
                 selectedCategoryId = null,
                 actionCards = emptyList(),
-                connectedBluetoothActionCardIds = emptySet(),
+                connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(it.rootActionCards),
                 isActionCardsLoading = false,
                 message = null,
             )

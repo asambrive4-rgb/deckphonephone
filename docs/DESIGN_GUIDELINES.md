@@ -206,3 +206,18 @@ Quick Tap Action
 | 문구 없음 | `복사할 문구가 없습니다` |
 | 웹사이트 열기 성공 | 별도 메시지 생략 가능 |
 | 웹사이트 열기 실패 | `웹페이지를 열지 못했습니다` |
+
+### 3.4 화면 전환 및 플리커링 방지 원칙 (Ready Gate 정책)
+
+앱 또는 오버레이가 열릴 때 화면이 번쩍거리거나 빈 화면/미완성 슬롯이 잠깐 보였다가 바뀌는 플리커링(Flickering)을 원천 차단하기 위해 **"데이터가 완벽히 준비된 후 화면을 연다(Ready Gate)"**는 원칙을 따른다.
+
+1. **Window-Level Ready Gate (오버레이 윈도우 등록 지연)**:
+   - `DeckOverlayService` 시작 즉시 빈 상태로 `windowManager.addView()`를 호출하지 않는다.
+   - Room DB에서 카테고리와 루트 카드의 첫 번째 방출(`isReady == true`)이 완료된 시점에 윈도우를 화면에 추가하여, 첫 프레임부터 완성된 레이아웃만 노출한다. (최대 350ms 타임아웃 안전망 유지)
+2. **시스템 액티비티 전환 플래시 차단**:
+   - 오버레이를 띄우고 즉시 종료되는 런처 액티비티(`DeckEntryPointRouter`)는 `finishAndRemoveTask()`를 쓰지 않고 가벼운 `finish()`와 트랜지션 애니메이션 제거(`overrideActivityTransition(0, 0)`)를 사용한다.
+   - `finishAndRemoveTask()`는 태스크 파괴로 인해 안드로이드 시스템이 홈 화면 런처를 리셋/재렌더링하는 번쩍임을 유발하므로 금지한다.
+3. **UI 컴포넌트 내부 1프레임 상태 지연 방지**:
+   - 그리드가 비어있는지(`isEmpty`) 판단할 때는 `reorderState` 같은 내부 비동기 상태 대신, 상위에서 전달받은 원본 데이터(`tiles`, `actionCards`)를 기준으로 직접 검사한다.
+   - 드래그 재정렬 컴포넌트(`ReorderableGridState`)는 기본값 `emptyList()`가 아닌 전달받은 `items`(`initialItems`)로 즉시 초기화하여, 첫 컴포지션 프레임에 `+ 카테고리 추가` 빈 슬롯이 번쩍 나타났다 사라지는 현상을 방지한다.
+

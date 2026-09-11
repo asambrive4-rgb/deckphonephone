@@ -44,6 +44,11 @@ internal fun ExecuteActionCardResult.toSettingExecutionFeedback(): DeckSettingEx
         ExecuteActionCardResult.BluetoothAutomationFailed -> {
             DeckSettingExecutionFeedback.Message("블루투스 자동 실행을 시작하지 못했습니다.")
         }
+
+        ExecuteActionCardResult.OpenedWirelessDebuggingSettings -> DeckSettingExecutionFeedback.None
+        ExecuteActionCardResult.WirelessDebuggingSettingsOpenFailed -> {
+            DeckSettingExecutionFeedback.Message("설정 화면을 열지 못했습니다.")
+        }
     }
 }
 
@@ -98,6 +103,14 @@ internal fun ExecuteActionCardResult.toOverlayExecutionFeedback(): DeckOverlayEx
 
         ExecuteActionCardResult.BluetoothAutomationFailed -> DeckOverlayExecutionFeedback(
             message = "블루투스 자동 실행을 시작하지 못했습니다.",
+        )
+
+        ExecuteActionCardResult.OpenedWirelessDebuggingSettings -> DeckOverlayExecutionFeedback(
+            shouldFinish = true,
+        )
+
+        ExecuteActionCardResult.WirelessDebuggingSettingsOpenFailed -> DeckOverlayExecutionFeedback(
+            message = "설정 화면을 열지 못했습니다.",
         )
     }
 }

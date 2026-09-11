@@ -73,4 +73,31 @@ class DeckEntityMapperTest {
             entity.toDomain().operation,
         )
     }
+
+    @Test
+    fun `wireless debugging operation is stored with wireless_debugging type`() {
+        val entity = newActionCardEntity(
+            categoryId = 1,
+            title = "Wireless Debugging",
+            description = "",
+            operation = ActionCardOperation.WirelessDebugging,
+            isEnabled = true,
+        )
+
+        assertEquals("wireless_debugging", entity.operationType)
+    }
+
+    @Test
+    fun `wireless debugging operation is read as WirelessDebugging`() {
+        val entity = ActionCardEntity(
+            id = 1,
+            categoryId = 1,
+            title = "Wireless Debugging",
+            description = "",
+            operationType = "wireless_debugging",
+            isEnabled = true,
+        )
+
+        assertEquals(ActionCardOperation.WirelessDebugging, entity.toDomain().operation)
+    }
 }
