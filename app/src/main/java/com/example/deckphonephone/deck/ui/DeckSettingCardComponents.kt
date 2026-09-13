@@ -1,14 +1,13 @@
+// 역할: 설정 화면 카테고리 카드 및 액션 카드 뷰 컴포넌트
 package com.example.deckphonephone.deck.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,34 +33,55 @@ internal fun CategoryCard(
     DeckCardSurface(
         onClick = onClick,
         modifier = Modifier.height(92.dp),
+        containerColor = DeckUiColors.categoryCardContainer,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             DeckCardTextContent(
                 title = category.name,
-                label = "카테고리",
-                labelColor = DeckUiColors.categoryLabel,
+                leadingIcon = { CategoryFolderIcon(tint = DeckUiColors.categoryLabel) },
                 modifier = Modifier.padding(end = 40.dp),
             )
             Box(modifier = Modifier.align(Alignment.TopEnd)) {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "카테고리 메뉴",
+                    MoreVertIcon(
+                        tint = DeckUiColors.cardBorder,
                     )
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    containerColor = com.example.deckphonephone.ui.theme.BibataSurface,
+                    border = androidx.compose.foundation.BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+                    shadowElevation = 8.dp,
                 ) {
                     DropdownMenuItem(
-                        text = { Text("수정") },
+                        leadingIcon = {
+                            EditPencilIcon(
+                                tint = com.example.deckphonephone.ui.theme.BibataTextPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = "수정",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = com.example.deckphonephone.ui.theme.BibataTextPrimary,
+                            )
+                        },
                         onClick = {
                             menuExpanded = false
                             onEdit()
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("삭제") },
+                        text = {
+                            Text(
+                                text = "삭제",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = com.example.deckphonephone.ui.theme.BibataError,
+                            )
+                        },
                         onClick = {
                             menuExpanded = false
                             onDelete()
@@ -83,11 +103,6 @@ internal fun ActionCardView(
     onDelete: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val actionLabel = if (card.isEnabled) {
-        card.operation.deckLabel()
-    } else {
-        "비활성 · ${card.operation.deckLabel()}"
-    }
 
     DeckCardSurface(
         onClick = { onClick(card) },
@@ -99,28 +114,43 @@ internal fun ActionCardView(
         Box(modifier = Modifier.fillMaxSize()) {
             DeckCardTextContent(
                 title = card.title,
-                label = actionLabel,
                 badgeText = if (isConnectedBluetoothCard) "연결됨" else null,
-                labelColor = if (card.isEnabled) {
-                    DeckUiColors.actionLabel
-                } else {
-                    DeckUiColors.disabledActionLabel
+                leadingIcon = {
+                    ActionCardTypeIcon(
+                        operation = card.operation,
+                        isEnabled = card.isEnabled,
+                    )
                 },
                 modifier = Modifier.padding(end = 40.dp),
             )
             Box(modifier = Modifier.align(Alignment.TopEnd)) {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "액션 카드 메뉴",
+                    MoreVertIcon(
+                        tint = DeckUiColors.cardBorder,
                     )
                 }
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    containerColor = com.example.deckphonephone.ui.theme.BibataSurface,
+                    border = androidx.compose.foundation.BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+                    shadowElevation = 8.dp,
                 ) {
                     DropdownMenuItem(
-                        text = { Text("수정") },
+                        leadingIcon = {
+                            EditPencilIcon(
+                                tint = com.example.deckphonephone.ui.theme.BibataTextPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = "수정",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = com.example.deckphonephone.ui.theme.BibataTextPrimary,
+                            )
+                        },
                         onClick = {
                             menuExpanded = false
                             onEdit()
@@ -128,7 +158,11 @@ internal fun ActionCardView(
                     )
                     DropdownMenuItem(
                         text = {
-                            Text(if (card.isEnabled) "비활성화" else "활성화")
+                            Text(
+                                text = if (card.isEnabled) "비활성화" else "활성화",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = com.example.deckphonephone.ui.theme.BibataTextPrimary,
+                            )
                         },
                         onClick = {
                             menuExpanded = false
@@ -136,7 +170,13 @@ internal fun ActionCardView(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("삭제") },
+                        text = {
+                            Text(
+                                text = "삭제",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                                color = com.example.deckphonephone.ui.theme.BibataError,
+                            )
+                        },
                         onClick = {
                             menuExpanded = false
                             onDelete()

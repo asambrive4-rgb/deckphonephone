@@ -1,0 +1,257 @@
+// 역할: 액션 카드 유형별 전용 경량 벡터 아이콘(문구 복사, 웹, 블루투스, 무선 디버깅) 컴포넌트
+package com.example.deckphonephone.deck.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
+import com.example.deckphonephone.deck.domain.ActionCardOperation
+import kotlin.math.sqrt
+
+@Composable
+internal fun CopyTextIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    Canvas(modifier = modifier.size(16.dp)) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 1.5.dp.toPx()
+        val corner = 2.dp.toPx()
+
+        // 1. 뒷장 문서 (외곽선: 상단/우측으로 살짝 비껴난 문서)
+        val backPath = Path().apply {
+            moveTo(w * 0.36f, h * 0.12f)
+            lineTo(w * 0.88f - corner, h * 0.12f)
+            quadraticTo(w * 0.88f, h * 0.12f, w * 0.88f, h * 0.12f + corner)
+            lineTo(w * 0.88f, h * 0.66f - corner)
+            quadraticTo(w * 0.88f, h * 0.66f, w * 0.88f - corner, h * 0.66f)
+            lineTo(w * 0.70f, h * 0.66f)
+        }
+        drawPath(
+            path = backPath,
+            color = tint,
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+
+        // 2. 앞장 문서 (전면에 위치한 둥근 사각 테두리)
+        val frontWidth = w * 0.56f
+        val frontHeight = h * 0.62f
+        val frontTopLeft = Offset(w * 0.12f, h * 0.26f)
+        drawRoundRect(
+            color = tint,
+            topLeft = frontTopLeft,
+            size = Size(frontWidth, frontHeight),
+            cornerRadius = CornerRadius(corner, corner),
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+
+        // 3. 앞장 내부 텍스트 가로선 2개
+        val textStroke = 1.3.dp.toPx()
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.24f, h * 0.47f),
+            end = Offset(w * 0.56f, h * 0.47f),
+            strokeWidth = textStroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.24f, h * 0.67f),
+            end = Offset(w * 0.44f, h * 0.67f),
+            strokeWidth = textStroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+internal fun WebIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    Canvas(modifier = modifier.size(16.dp)) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 1.5.dp.toPx()
+        val radius = w * 0.40f
+        val center = Offset(w * 0.50f, h * 0.50f)
+
+        // 1. 외곽 원 (지구본 원형 테두리)
+        drawCircle(
+            color = tint,
+            radius = radius,
+            center = center,
+            style = Stroke(width = strokeWidth),
+        )
+
+        // 2. 적도선 (중앙 수평선)
+        drawLine(
+            color = tint,
+            start = Offset(center.x - radius, center.y),
+            end = Offset(center.x + radius, center.y),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round,
+        )
+
+        // 3. 자오선 타원 (세로 타원)
+        val ovalWidth = radius * 0.90f
+        drawOval(
+            color = tint,
+            topLeft = Offset(center.x - ovalWidth / 2f, center.y - radius),
+            size = Size(ovalWidth, radius * 2f),
+            style = Stroke(width = strokeWidth),
+        )
+
+        // 4. 상단 & 하단 위도 호 (3D 구체 곡률을 표현하는 부드러운 위도선)
+        val latYOffset = radius * 0.52f
+        val latXSpan = sqrt((radius * radius - latYOffset * latYOffset).coerceAtLeast(0f))
+        val topLatPath = Path().apply {
+            moveTo(center.x - latXSpan, center.y - latYOffset)
+            quadraticTo(center.x, center.y - latYOffset * 0.35f, center.x + latXSpan, center.y - latYOffset)
+        }
+        drawPath(
+            path = topLatPath,
+            color = tint,
+            style = Stroke(width = strokeWidth * 0.85f, cap = StrokeCap.Round),
+        )
+
+        val bottomLatPath = Path().apply {
+            moveTo(center.x - latXSpan, center.y + latYOffset)
+            quadraticTo(center.x, center.y + latYOffset * 0.35f, center.x + latXSpan, center.y + latYOffset)
+        }
+        drawPath(
+            path = bottomLatPath,
+            color = tint,
+            style = Stroke(width = strokeWidth * 0.85f, cap = StrokeCap.Round),
+        )
+    }
+}
+
+@Composable
+internal fun BluetoothIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    Canvas(modifier = modifier.size(16.dp)) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 1.6.dp.toPx()
+
+        val cx = w * 0.50f
+        val leftX = w * 0.24f
+        val rightX = w * 0.76f
+
+        val topY = h * 0.12f
+        val bottomY = h * 0.88f
+        val topQuarterY = h * 0.31f
+        val bottomQuarterY = h * 0.69f
+
+        // Bluetooth SIG 공식 표준 1-Path 대칭 벡터
+        val path = Path().apply {
+            moveTo(leftX, topQuarterY)
+            lineTo(rightX, bottomQuarterY)
+            lineTo(cx, bottomY)
+            lineTo(cx, topY)
+            lineTo(rightX, topQuarterY)
+            lineTo(leftX, bottomQuarterY)
+        }
+
+        drawPath(
+            path = path,
+            color = tint,
+            style = Stroke(
+                width = strokeWidth,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
+    }
+}
+
+@Composable
+internal fun WirelessDebuggingIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    Canvas(modifier = modifier.size(16.dp)) {
+        val w = size.width
+        val h = size.height
+        val strokeWidth = 1.6.dp.toPx()
+
+        val cx = w * 0.50f
+        val cy = h * 0.78f
+
+        // 1. 하단 솔리드 원형 닷
+        val dotRadius = 1.7.dp.toPx()
+        drawCircle(
+            color = tint,
+            radius = dotRadius,
+            center = Offset(cx, cy),
+        )
+
+        // 2. 내부 Wi-Fi 동심원 호 (270도 기준 좌우 45도 정밀 대칭)
+        val innerRadius = w * 0.26f
+        drawArc(
+            color = tint,
+            startAngle = 225f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(cx - innerRadius, cy - innerRadius),
+            size = Size(innerRadius * 2f, innerRadius * 2f),
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+
+        // 3. 외부 Wi-Fi 동심원 호 (270도 기준 좌우 45도 정밀 대칭)
+        val outerRadius = w * 0.48f
+        drawArc(
+            color = tint,
+            startAngle = 225f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(cx - outerRadius, cy - outerRadius),
+            size = Size(outerRadius * 2f, outerRadius * 2f),
+            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+        )
+    }
+}
+
+@Composable
+internal fun ActionCardTypeIcon(
+    type: ActionCardType,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    when (type) {
+        ActionCardType.Text -> CopyTextIcon(modifier = modifier, tint = tint)
+        ActionCardType.Web -> WebIcon(modifier = modifier, tint = tint)
+        ActionCardType.Bluetooth -> BluetoothIcon(modifier = modifier, tint = tint)
+        ActionCardType.WirelessDebugging -> WirelessDebuggingIcon(modifier = modifier, tint = tint)
+    }
+}
+
+@Composable
+internal fun ActionCardTypeIcon(
+    operation: ActionCardOperation,
+    isEnabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    tint: Color = if (isEnabled) DeckUiColors.actionLabel else DeckUiColors.disabledActionLabel,
+) {
+    val type = when (operation) {
+        is ActionCardOperation.CopyText -> ActionCardType.Text
+        is ActionCardOperation.OpenUrl -> ActionCardType.Web
+        is ActionCardOperation.BluetoothDevice -> ActionCardType.Bluetooth
+        is ActionCardOperation.WirelessDebugging -> ActionCardType.WirelessDebugging
+    }
+    ActionCardTypeIcon(type = type, modifier = modifier, tint = tint)
+}

@@ -1,3 +1,4 @@
+// 역할: Deck 오버레이 패널 뷰모델의 상태 전환 및 액션 실행 단위 테스트
 package com.example.deckphonephone.deck.ui
 
 import com.example.deckphonephone.deck.application.BluetoothDeviceActionPort
@@ -12,7 +13,6 @@ import com.example.deckphonephone.deck.application.CreateTextActionCardUseCase
 import com.example.deckphonephone.deck.application.CreateWebActionCardUseCase
 import com.example.deckphonephone.deck.application.CreateWirelessDebuggingActionCardUseCase
 import com.example.deckphonephone.deck.application.AppPreferenceRepository
-import com.example.deckphonephone.deck.application.DeckColorTheme
 import com.example.deckphonephone.deck.application.DeckRepository
 import com.example.deckphonephone.deck.application.DeckUseCases
 import com.example.deckphonephone.deck.application.DeleteActionCardUseCase
@@ -21,9 +21,7 @@ import com.example.deckphonephone.deck.application.ExecuteActionCardUseCase
 import com.example.deckphonephone.deck.application.ListPairedBluetoothDevicesUseCase
 import com.example.deckphonephone.deck.application.ObserveActionCardsUseCase
 import com.example.deckphonephone.deck.application.ObserveCategoriesUseCase
-import com.example.deckphonephone.deck.application.ObserveColorThemeUseCase
 import com.example.deckphonephone.deck.application.ObserveConnectedBluetoothDevicesUseCase
-import com.example.deckphonephone.deck.application.ObserveDarkThemeUseCase
 import com.example.deckphonephone.deck.application.ObserveOverlayHandPreferenceUseCase
 import com.example.deckphonephone.deck.application.ObserveRootActionCardsUseCase
 import com.example.deckphonephone.deck.application.OpenUrlPort
@@ -32,8 +30,6 @@ import com.example.deckphonephone.deck.application.OpenUrlResult
 import com.example.deckphonephone.deck.application.PairedBluetoothDevicesPort
 import com.example.deckphonephone.deck.application.PairedBluetoothDevicesResult
 import com.example.deckphonephone.deck.application.SetActionCardEnabledUseCase
-import com.example.deckphonephone.deck.application.SetColorThemeUseCase
-import com.example.deckphonephone.deck.application.SetDarkThemeUseCase
 import com.example.deckphonephone.deck.application.SetOverlayHandPreferenceUseCase
 import com.example.deckphonephone.deck.application.UpdateBluetoothDeviceActionCardUseCase
 import com.example.deckphonephone.deck.application.UpdateCategoryUseCase
@@ -101,6 +97,37 @@ class DeckOverlayViewModelTest {
         assertEquals(1L, state.selectedCategoryId)
         assertEquals(false, state.isActionCardsLoading)
         assertEquals(listOf(card), state.actionCards)
+
+        viewModel.clear()
+    }
+
+    @Test
+    fun `leaving category resets selectedCategoryId but preserves actionCards during transition`() {
+        val card = ActionCard(
+            id = 10L,
+            categoryId = 1L,
+            title = "복사 슬롯",
+            operation = ActionCardOperation.CopyText("hello"),
+        )
+        val viewModel = DeckOverlayViewModel(
+            useCases = FakeDeckRepository(
+                actionCardsFlow = flowOf(listOf(card)),
+            ).toUseCases(),
+            onFinished = {},
+            onTransientMessage = {},
+            dispatcher = Dispatchers.Unconfined,
+        )
+
+        viewModel.selectCategory(1L)
+        assertEquals(1L, viewModel.uiState.value.selectedCategoryId)
+        assertEquals(listOf(card), viewModel.uiState.value.actionCards)
+
+        viewModel.goBack()
+
+        val state = viewModel.uiState.value
+        assertEquals(null, state.selectedCategoryId)
+        assertEquals(listOf(card), state.actionCards)
+        assertEquals(false, state.isActionCardsLoading)
 
         viewModel.clear()
     }
@@ -397,21 +424,9 @@ private class FakeDeckRepository(
 }
 
 private class FakeAppPreferenceRepository : AppPreferenceRepository {
-    private val darkTheme = MutableStateFlow(false)
-    private val theme = MutableStateFlow(DeckColorTheme.Sky)
     private val handPreference = MutableStateFlow(OverlayHandPreference.Right)
 
-    override val isDarkTheme: StateFlow<Boolean> = darkTheme
-    override val colorTheme: StateFlow<DeckColorTheme> = theme
     override val overlayHandPreference: StateFlow<OverlayHandPreference> = handPreference
-
-    override suspend fun setDarkTheme(isDarkTheme: Boolean) {
-        darkTheme.value = isDarkTheme
-    }
-
-    override suspend fun setColorTheme(colorTheme: DeckColorTheme) {
-        theme.value = colorTheme
-    }
 
     override suspend fun setOverlayHandPreference(overlayHandPreference: OverlayHandPreference) {
         handPreference.value = overlayHandPreference
@@ -450,10 +465,6 @@ private fun DeckRepository.toUseCases(
             bluetoothDeviceActionPort = AlwaysSuccessfulBluetoothDeviceActionPort,
             wirelessDebuggingSettingsPort = AlwaysSuccessfulWirelessDebuggingSettingsPort,
         ),
-        observeDarkTheme = ObserveDarkThemeUseCase(appPreferenceRepository),
-        setDarkTheme = SetDarkThemeUseCase(appPreferenceRepository),
-        observeColorTheme = ObserveColorThemeUseCase(appPreferenceRepository),
-        setColorTheme = SetColorThemeUseCase(appPreferenceRepository),
         observeOverlayHandPreference = ObserveOverlayHandPreferenceUseCase(appPreferenceRepository),
         setOverlayHandPreference = SetOverlayHandPreferenceUseCase(appPreferenceRepository),
         reorderHomeItems = com.example.deckphonephone.deck.application.ReorderHomeItemsUseCase(this),

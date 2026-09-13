@@ -1,9 +1,14 @@
+// 역할: 오버레이 패널 화면 및 조약돌 키캡 그리드 UI 렌더링
 package com.example.deckphonephone.deck.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +28,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -91,19 +91,18 @@ private fun DeckOverlayScreenContent(
 ) {
     val selectedCategory = uiState.categories.firstOrNull { it.id == uiState.selectedCategoryId }
     val isCategoryOpen = selectedCategory != null
-    val overlayShape = RoundedCornerShape(8.dp)
-    val overlayBaseColor = if (isCategoryOpen) {
+    val overlayShape = RoundedCornerShape(DeckUiColors.cardCornerRadius)
+    val targetOverlayColor = if (isCategoryOpen) {
         DeckUiColors.actionScreenBackground
     } else {
         DeckUiColors.categoryScreenBackground
     }
-    // 오버레이 패널의 alpha와 외부 테두리는 떠 있는 패널임을 보여주기 위한 의도된 차이입니다.
-    val overlayColor = overlayBaseColor.copy(alpha = 0.96f)
-    val overlayBorder = if (isCategoryOpen) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
-    }
+    val animatedOverlayColor by animateColorAsState(
+        targetValue = targetOverlayColor.copy(alpha = 0.96f),
+        animationSpec = tween(durationMillis = 150),
+        label = "overlay-panel-color",
+    )
+    val overlayBorder = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder)
 
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -111,7 +110,7 @@ private fun DeckOverlayScreenContent(
     ) {
         Surface(
             shape = overlayShape,
-            color = overlayColor,
+            color = animatedOverlayColor,
             tonalElevation = if (isCategoryOpen) 8.dp else 6.dp,
             shadowElevation = if (isCategoryOpen) 14.dp else 10.dp,
             border = overlayBorder,
@@ -123,7 +122,7 @@ private fun DeckOverlayScreenContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
                 ) {
                     OverlayHeader(
                         title = selectedCategory?.name ?: "",
@@ -131,6 +130,7 @@ private fun DeckOverlayScreenContent(
                         onBack = onBack,
                         onSettingsClicked = onSettingsClicked,
                         onClose = onClose,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                     AnimatedContent(
                         targetState = selectedCategory,
@@ -165,7 +165,9 @@ private fun DeckOverlayScreenContent(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(12.dp),
-                )
+                ) { data ->
+                    DeckSnackbar(message = data.visuals.message)
+                }
             }
         }
     }
@@ -178,39 +180,47 @@ private fun OverlayHeader(
     onBack: () -> Unit,
     onSettingsClicked: () -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (canGoBack) {
+        AnimatedVisibility(
+            visible = canGoBack,
+            enter = fadeIn(animationSpec = tween(120)) + expandHorizontally(),
+            exit = fadeOut(animationSpec = tween(90)) + shrinkHorizontally(),
+        ) {
             IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "뒤로",
+                BackArrowIcon(
                     tint = DeckUiColors.headerIcon,
                 )
             }
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = DeckUiColors.headerTitle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        AnimatedContent(
+            targetState = title,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(120)) togetherWith
+                    fadeOut(animationSpec = tween(90))
+            },
+            label = "OverlayHeaderTitleTransition",
             modifier = Modifier.weight(1f),
-        )
+        ) { targetTitle ->
+            Text(
+                text = targetTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = DeckUiColors.headerTitle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         IconButton(onClick = onSettingsClicked, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = Icons.Filled.Settings,
-                contentDescription = "설정",
+            SettingsGearIcon(
                 tint = DeckUiColors.headerIcon,
             )
         }
         IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = "닫기",
+            CloseIcon(
                 tint = DeckUiColors.headerIcon,
             )
         }
@@ -236,7 +246,7 @@ private fun HomeOverlayGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = 88.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
@@ -254,7 +264,7 @@ private fun HomeOverlayGrid(
         itemsIndexed(reorderState.items, key = { _, tile -> tile.key }) { index, tile ->
             Box(
                 modifier = Modifier
-                    .animateItem()
+                    .animateItem(fadeInSpec = null, fadeOutSpec = null)
                     .reorderableItem(reorderState, index),
             ) {
                 when (tile) {
@@ -295,7 +305,7 @@ private fun ActionCardGrid(
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Adaptive(minSize = 88.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
@@ -313,7 +323,7 @@ private fun ActionCardGrid(
         itemsIndexed(reorderState.items, key = { _, card -> card.id }) { index, card ->
             Box(
                 modifier = Modifier
-                    .animateItem()
+                    .animateItem(fadeInSpec = null, fadeOutSpec = null)
                     .reorderableItem(reorderState, index),
             ) {
                 OverlayActionCard(
@@ -334,12 +344,11 @@ private fun OverlayCategoryCard(
     DeckCardSurface(
         onClick = onClick,
         modifier = Modifier.height(92.dp),
+        containerColor = DeckUiColors.categoryCardContainer,
     ) {
         DeckCardTextContent(
             title = category.name,
-            label = "카테고리",
-            labelColor = DeckUiColors.categoryLabel,
-            labelMaxLines = 2,
+            leadingIcon = { CategoryFolderIcon(tint = DeckUiColors.categoryLabel) },
             contentPadding = 10.dp,
         )
     }
@@ -351,12 +360,6 @@ private fun OverlayActionCard(
     isConnectedBluetoothCard: Boolean,
     onClick: (ActionCard) -> Unit,
 ) {
-    val actionLabel = if (card.isEnabled) {
-        card.operation.deckLabel()
-    } else {
-        "비활성 · ${card.operation.deckLabel()}"
-    }
-
     DeckCardSurface(
         onClick = { onClick(card) },
         modifier = Modifier.height(92.dp),
@@ -366,14 +369,13 @@ private fun OverlayActionCard(
     ) {
         DeckCardTextContent(
             title = card.title,
-            label = actionLabel,
             badgeText = if (isConnectedBluetoothCard) "연결됨" else null,
-            labelColor = if (card.isEnabled) {
-                DeckUiColors.actionLabel
-            } else {
-                DeckUiColors.disabledActionLabel
+            leadingIcon = {
+                ActionCardTypeIcon(
+                    operation = card.operation,
+                    isEnabled = card.isEnabled,
+                )
             },
-            labelMaxLines = 2,
             contentPadding = 10.dp,
         )
     }

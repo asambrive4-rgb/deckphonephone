@@ -1,3 +1,4 @@
+// 역할: Deck 설정 화면의 상태 관리 및 사용자 인터랙션 처리 뷰모델
 package com.example.deckphonephone.deck.ui
 
 import androidx.lifecycle.ViewModel
@@ -5,7 +6,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.deckphonephone.deck.application.BluetoothDeviceConnectionMatcher
 import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
-import com.example.deckphonephone.deck.application.DeckColorTheme
 import com.example.deckphonephone.deck.application.DeckError
 import com.example.deckphonephone.deck.application.DeckResult
 import com.example.deckphonephone.deck.application.DeckUseCases
@@ -40,20 +40,6 @@ class DeckSettingViewModel(
                         categories = categories,
                         isCategoriesLoading = false,
                     )
-                }
-            }
-        }
-        viewModelScope.launch(dispatcher) {
-            useCases.observeDarkTheme().collect { isDarkTheme ->
-                _uiState.update { state ->
-                    state.copy(isDarkTheme = isDarkTheme)
-                }
-            }
-        }
-        viewModelScope.launch(dispatcher) {
-            useCases.observeColorTheme().collect { colorTheme ->
-                _uiState.update { state ->
-                    state.copy(colorTheme = colorTheme)
                 }
             }
         }
@@ -93,7 +79,14 @@ class DeckSettingViewModel(
     }
 
     fun requestCreateChoice() {
-        _uiState.update { it.copy(isCreateChoiceOpen = true, message = null) }
+        _uiState.update {
+            it.copy(
+                isCreateChoiceOpen = true,
+                isCreatingCategory = false,
+                isCreatingActionCard = false,
+                message = null,
+            )
+        }
     }
 
     fun dismissCreateChoice() {
@@ -122,18 +115,6 @@ class DeckSettingViewModel(
 
     fun dismissAppSettings() {
         _uiState.update { it.copy(isAppSettingsOpen = false) }
-    }
-
-    fun setDarkTheme(isDarkTheme: Boolean) {
-        viewModelScope.launch(dispatcher) {
-            useCases.setDarkTheme(isDarkTheme)
-        }
-    }
-
-    fun setColorTheme(colorTheme: DeckColorTheme) {
-        viewModelScope.launch(dispatcher) {
-            useCases.setColorTheme(colorTheme)
-        }
     }
 
     fun setOverlayRightHanded(isRightHanded: Boolean) {
@@ -269,7 +250,6 @@ class DeckSettingViewModel(
         _uiState.update {
             it.copy(
                 selectedCategoryId = null,
-                actionCards = emptyList(),
                 connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(it.rootActionCards),
                 isActionCardsLoading = false,
                 actionCardTitleInput = "",

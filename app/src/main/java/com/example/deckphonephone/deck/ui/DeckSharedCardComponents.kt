@@ -1,3 +1,4 @@
+// 역할: 조약돌 키캡 조형미(18dp 곡률, 2.5dp 볼드 테두리, 눌림 피드백)를 적용한 공용 카드 컴포넌트
 package com.example.deckphonephone.deck.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -8,16 +9,20 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -36,6 +41,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,7 +65,12 @@ internal fun DeckCardSurface(
         targetValue = if (isPressed && enabled) 0.97f else 1f,
         label = "deck-card-press-scale",
     )
-    val resolvedContainerColor = containerColor ?: DeckUiColors.categoryCardContainer
+    val baseContainerColor = containerColor ?: DeckUiColors.categoryCardContainer
+    val resolvedContainerColor = if (isPressed && enabled) {
+        DeckUiColors.cardPressedContainer
+    } else {
+        baseContainerColor
+    }
     val glowProgress = if (breathingGlow && enabled) {
         val infiniteTransition = rememberInfiniteTransition(label = "deck-card-breathing-glow")
         val animatedProgress by infiniteTransition.animateFloat(
@@ -80,14 +91,7 @@ internal fun DeckCardSurface(
     }
     val isGlowVisible = breathingGlow && enabled
     val glowColor = DeckUiColors.cardGlow
-    val cardBorder = if (isGlowVisible) {
-        BorderStroke(
-            width = 1.dp,
-            color = glowColor.copy(alpha = 0.16f + 0.20f * glowProgress),
-        )
-    } else {
-        BorderStroke(1.dp, DeckUiColors.cardBorder)
-    }
+    val cardBorder = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder)
 
     Box(
         modifier = modifier
@@ -101,7 +105,7 @@ internal fun DeckCardSurface(
                     drawBreathingGlow(
                         color = glowColor,
                         progress = glowProgress,
-                        cornerRadiusPx = 8.dp.toPx(),
+                        cornerRadiusPx = DeckUiColors.cardCornerRadius.toPx(),
                     )
                 }
             }
@@ -111,7 +115,7 @@ internal fun DeckCardSurface(
             onClick = onClick,
             enabled = true,
             interactionSource = interactionSource,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
             colors = CardDefaults.elevatedCardColors(
                 containerColor = resolvedContainerColor,
                 disabledContainerColor = resolvedContainerColor,
@@ -132,7 +136,7 @@ internal fun DeckCardSurface(
                             drawInnerBreathingGlow(
                                 color = glowColor,
                                 progress = glowProgress,
-                                cornerRadiusPx = 8.dp.toPx(),
+                                cornerRadiusPx = DeckUiColors.cardCornerRadius.toPx(),
                             )
                         }
                     },
@@ -149,14 +153,16 @@ private fun DrawScope.drawBreathingGlow(
     cornerRadiusPx: Float,
 ) {
     val glowLayers = listOf(
-        GlowLayer(spread = 14.dp, alpha = 0.030f),
-        GlowLayer(spread = 11.dp, alpha = 0.045f),
-        GlowLayer(spread = 8.dp, alpha = 0.060f),
-        GlowLayer(spread = 5.dp, alpha = 0.075f),
-        GlowLayer(spread = 2.dp, alpha = 0.090f),
+        GlowLayer(spread = 13.dp, alpha = 0.015f),
+        GlowLayer(spread = 10.5.dp, alpha = 0.035f),
+        GlowLayer(spread = 8.dp, alpha = 0.065f),
+        GlowLayer(spread = 6.dp, alpha = 0.110f),
+        GlowLayer(spread = 4.dp, alpha = 0.170f),
+        GlowLayer(spread = 2.5.dp, alpha = 0.250f),
+        GlowLayer(spread = 1.dp, alpha = 0.350f),
     )
-    val breathAlpha = 0.55f + 0.45f * progress
-    val breathSpread = 2.dp.toPx() * progress
+    val breathAlpha = 0.65f + 0.35f * progress
+    val breathSpread = 1.5.dp.toPx() * progress
 
     glowLayers.forEach { layer ->
         val spread = layer.spread.toPx() + breathSpread
@@ -173,18 +179,6 @@ private fun DrawScope.drawBreathingGlow(
             ),
         )
     }
-
-    val softRimWidth = (1.5f + progress).dp.toPx()
-    drawRoundRect(
-        color = color.copy(alpha = 0.12f + 0.08f * progress),
-        topLeft = Offset(-softRimWidth / 2f, -softRimWidth / 2f),
-        size = Size(
-            width = size.width + softRimWidth,
-            height = size.height + softRimWidth,
-        ),
-        cornerRadius = CornerRadius(cornerRadiusPx + softRimWidth, cornerRadiusPx + softRimWidth),
-        style = Stroke(width = softRimWidth),
-    )
 }
 
 private fun DrawScope.drawInnerBreathingGlow(
@@ -193,11 +187,11 @@ private fun DrawScope.drawInnerBreathingGlow(
     cornerRadiusPx: Float,
 ) {
     val innerLayers = listOf(
-        InnerGlowLayer(inset = 0.dp, width = 2.5.dp, alpha = 0.055f),
-        InnerGlowLayer(inset = 3.dp, width = 2.dp, alpha = 0.035f),
-        InnerGlowLayer(inset = 6.dp, width = 1.5.dp, alpha = 0.020f),
+        InnerGlowLayer(inset = 0.dp, width = 3.5.dp, alpha = 0.16f),
+        InnerGlowLayer(inset = 2.dp, width = 2.5.dp, alpha = 0.09f),
+        InnerGlowLayer(inset = 4.dp, width = 1.5.dp, alpha = 0.04f),
     )
-    val breathAlpha = 0.55f + 0.45f * progress
+    val breathAlpha = 0.60f + 0.40f * progress
     val breathWidth = 1.dp.toPx() * progress
 
     innerLayers.forEach { layer ->
@@ -234,13 +228,14 @@ private data class InnerGlowLayer(
 @Composable
 internal fun DeckCardTextContent(
     title: String,
-    label: String,
+    label: String? = null,
     modifier: Modifier = Modifier,
-    labelColor: androidx.compose.ui.graphics.Color? = null,
+    labelColor: Color? = null,
     badgeText: String? = null,
-    titleMaxLines: Int = 2,
+    titleMaxLines: Int = if (label.isNullOrBlank()) 3 else 2,
     labelMaxLines: Int = 1,
     contentPadding: Dp = 14.dp,
+    leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val resolvedLabelColor = labelColor ?: DeckUiColors.actionLabel
     Column(
@@ -261,72 +256,100 @@ internal fun DeckCardTextContent(
             labelColor = resolvedLabelColor,
             badgeText = badgeText,
             labelMaxLines = labelMaxLines,
+            leadingIcon = leadingIcon,
         )
     }
 }
 
 @Composable
 private fun DeckCardLabelRow(
-    label: String,
+    label: String?,
     labelColor: Color,
     badgeText: String?,
     labelMaxLines: Int,
+    leadingIcon: (@Composable () -> Unit)? = null,
 ) {
+    if (label.isNullOrBlank() && leadingIcon == null && badgeText == null) {
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = labelColor,
-            maxLines = labelMaxLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
+        if (leadingIcon != null) {
+            leadingIcon()
+        }
+        if (!label.isNullOrBlank()) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = labelColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        } else if (badgeText != null) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
         if (badgeText != null) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = DeckUiColors.connectedBadgeContainer,
+                border = BorderStroke(1.5.dp, DeckUiColors.cardBorder),
             ) {
-                Text(
-                    text = badgeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = DeckUiColors.connectedBadgeContent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier
-                        .widthIn(min = 0.dp, max = 42.dp)
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                )
+                Box(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.size(6.dp)) {
+                        drawCircle(color = DeckUiColors.connectedLiveDot)
+                    }
+                }
             }
         }
     }
 }
+
 
 @Composable
 internal fun DeckEmptyCard(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp = 92.dp,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = tween(durationMillis = 80),
+        label = "deck-empty-card-press-scale",
+    )
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = DeckUiColors.emptyCardContainer,
-        border = BorderStroke(1.dp, DeckUiColors.cardBorder),
+        interactionSource = interactionSource,
+        shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
+        color = if (isPressed) DeckUiColors.cardPressedContainer else DeckUiColors.emptyCardContainer,
+        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 96.dp),
+            .height(height)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
     ) {
         Box(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(14.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 color = DeckUiColors.emptyCardText,
             )
         }

@@ -1,3 +1,4 @@
+// 역할: 블루투스 기기 선택 및 목록 컴포넌트
 package com.example.deckphonephone.deck.ui
 
 import androidx.compose.foundation.BorderStroke
@@ -12,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +46,7 @@ internal fun BluetoothDeviceSelector(
         Text(
             text = "페어링된 기기",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = DeckUiColors.cardTitle,
         )
         when {
             isLoading -> BluetoothDeviceStatusText("기기 목록을 불러오는 중입니다.")
@@ -71,15 +73,15 @@ internal fun BluetoothDeviceSelector(
 @Composable
 private fun BluetoothDeviceStatusText(text: String) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
+        color = DeckUiColors.emptyCardContainer,
+        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = DeckUiColors.emptyCardText,
             modifier = Modifier.padding(14.dp),
         )
     }
@@ -93,13 +95,13 @@ private fun BluetoothDeviceRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            DeckUiColors.connectedBadgeContainer
         } else {
-            MaterialTheme.colorScheme.surface
+            DeckUiColors.actionCardContainer
         },
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -112,6 +114,10 @@ private fun BluetoothDeviceRow(
             RadioButton(
                 selected = selected,
                 onClick = onClick,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = DeckUiColors.cardBorder,
+                    unselectedColor = DeckUiColors.categoryLabel,
+                ),
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -119,15 +125,15 @@ private fun BluetoothDeviceRow(
             ) {
                 Text(
                     text = device.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = DeckUiColors.cardTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = device.address,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = DeckUiColors.categoryLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

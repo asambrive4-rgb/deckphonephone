@@ -1,3 +1,4 @@
+// 역할: 도메인 기능 실행을 위한 유스케이스 집합 컨테이너
 package com.example.deckphonephone.deck.application
 
 data class DeckUseCases(
@@ -20,12 +21,9 @@ data class DeckUseCases(
     val deleteActionCard: DeleteActionCardUseCase,
     val setActionCardEnabled: SetActionCardEnabledUseCase,
     val executeActionCard: ExecuteActionCardUseCase,
-    val observeDarkTheme: ObserveDarkThemeUseCase,
-    val setDarkTheme: SetDarkThemeUseCase,
-    val observeColorTheme: ObserveColorThemeUseCase,
-    val setColorTheme: SetColorThemeUseCase,
     val observeOverlayHandPreference: ObserveOverlayHandPreferenceUseCase,
     val setOverlayHandPreference: SetOverlayHandPreferenceUseCase,
     val reorderHomeItems: ReorderHomeItemsUseCase,
     val reorderActionCards: ReorderActionCardsUseCase,
 )
+

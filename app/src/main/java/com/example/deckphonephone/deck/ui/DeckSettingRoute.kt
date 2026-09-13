@@ -1,3 +1,4 @@
+// 역할: Deck 설정 화면의 상태 수집 및 권한/이벤트 라우팅 컴포저블
 package com.example.deckphonephone.deck.ui
 
 import androidx.activity.compose.BackHandler
@@ -74,8 +75,6 @@ fun DeckSettingRoute(
         onDismissCreateActionCard = viewModel::dismissCreateActionCard,
         onOpenAppSettings = viewModel::requestAppSettings,
         onDismissAppSettings = viewModel::dismissAppSettings,
-        onDarkThemeChanged = viewModel::setDarkTheme,
-        onColorThemeChanged = viewModel::setColorTheme,
         onOverlayRightHandedChanged = viewModel::setOverlayRightHanded,
         onCreateActionCard = viewModel::createActionCard,
         onActionCardClicked = viewModel::executeActionCard,

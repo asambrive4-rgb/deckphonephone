@@ -1,3 +1,4 @@
+// 역할: 윈도우 매니저 기반 오버레이 뷰 서빙 및 Ready Gate 생명주기 관리
 @file:Suppress("DEPRECATION")
 
 package com.example.deckphonephone.deck.platform
@@ -116,12 +117,7 @@ class DeckOverlayService : LifecycleService(), SavedStateRegistryOwner {
             setViewTreeLifecycleOwner(this@DeckOverlayService)
             setViewTreeSavedStateRegistryOwner(this@DeckOverlayService)
             setContent {
-                val isDarkTheme by appContainer.useCases.observeDarkTheme().collectAsState()
-                val colorTheme by appContainer.useCases.observeColorTheme().collectAsState()
-                DeckphonephoneTheme(
-                    darkTheme = isDarkTheme,
-                    colorTheme = colorTheme,
-                ) {
+                DeckphonephoneTheme {
                     DeckOverlayScreen(
                         viewModel = viewModel,
                         onSettingsClicked = ::openSettings,

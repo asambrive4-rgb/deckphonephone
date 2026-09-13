@@ -1,6 +1,6 @@
+// 역할: Deck 설정 화면 UI 상태 모델
 package com.example.deckphonephone.deck.ui
 
-import com.example.deckphonephone.deck.application.DeckColorTheme
 import com.example.deckphonephone.deck.application.OverlayHandPreference
 import com.example.deckphonephone.deck.application.PairedBluetoothDevice
 import com.example.deckphonephone.deck.domain.ActionCard
@@ -24,8 +24,6 @@ data class DeckSettingUiState(
     val connectedBluetoothActionCardIds: Set<Long> = emptySet(),
     val isBluetoothDevicesLoading: Boolean = false,
     val isCreatingActionCard: Boolean = false,
-    val isDarkTheme: Boolean = false,
-    val colorTheme: DeckColorTheme = DeckColorTheme.Sky,
     val overlayHandPreference: OverlayHandPreference = OverlayHandPreference.Right,
     val isAppSettingsOpen: Boolean = false,
     val editingCategory: CategoryEditState? = null,

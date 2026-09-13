@@ -1,3 +1,4 @@
+// 역할: 앱 진입점 및 설정/오버레이 라우팅 액티비티
 package com.example.deckphonephone
 
 import android.content.Context
@@ -8,9 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.graphics.toArgb
@@ -84,21 +82,10 @@ class DeckEntryPointRouter : ComponentActivity() {
         isWaitingForOverlayPermissionResult = false
         currentSurface = DeckSurface.Settings
         setContent {
-            val isDarkTheme by appContainer.useCases.observeDarkTheme().collectAsState()
-            val colorTheme by appContainer.useCases.observeColorTheme().collectAsState()
-            LaunchedEffect(isDarkTheme, colorTheme) {
-                enableEdgeToEdgeForTheme(
-                    isDarkTheme = isDarkTheme,
-                    surfaceColor = systemBarSurfaceColor(
-                        darkTheme = isDarkTheme,
-                        colorTheme = colorTheme,
-                    ).toArgb(),
-                )
-            }
-            DeckphonephoneTheme(
-                darkTheme = isDarkTheme,
-                colorTheme = colorTheme,
-            ) {
+            enableEdgeToEdgeForTheme(
+                surfaceColor = systemBarSurfaceColor().toArgb(),
+            )
+            DeckphonephoneTheme {
                 val viewModel = viewModel<DeckSettingViewModel>(
                     factory = DeckSettingViewModel.Factory(appContainer.useCases),
                 )
@@ -138,21 +125,10 @@ class DeckEntryPointRouter : ComponentActivity() {
     private fun showOverlayPermissionScreen() {
         currentSurface = null
         setContent {
-            val isDarkTheme by appContainer.useCases.observeDarkTheme().collectAsState()
-            val colorTheme by appContainer.useCases.observeColorTheme().collectAsState()
-            LaunchedEffect(isDarkTheme, colorTheme) {
-                enableEdgeToEdgeForTheme(
-                    isDarkTheme = isDarkTheme,
-                    surfaceColor = systemBarSurfaceColor(
-                        darkTheme = isDarkTheme,
-                        colorTheme = colorTheme,
-                    ).toArgb(),
-                )
-            }
-            DeckphonephoneTheme(
-                darkTheme = isDarkTheme,
-                colorTheme = colorTheme,
-            ) {
+            enableEdgeToEdgeForTheme(
+                surfaceColor = systemBarSurfaceColor().toArgb(),
+            )
+            DeckphonephoneTheme {
                 DeckOverlayPermissionScreen(
                     onOpenPermissionSettings = ::openOverlayPermissionSettings,
                     onClose = ::closeRouterTask,
@@ -173,19 +149,18 @@ class DeckEntryPointRouter : ComponentActivity() {
     }
 
     private fun enableEdgeToEdgeForTheme(
-        isDarkTheme: Boolean,
         surfaceColor: Int,
     ) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
                 lightScrim = surfaceColor,
                 darkScrim = surfaceColor,
-                detectDarkMode = { isDarkTheme },
+                detectDarkMode = { false },
             ),
             navigationBarStyle = SystemBarStyle.auto(
                 lightScrim = surfaceColor,
                 darkScrim = surfaceColor,
-                detectDarkMode = { isDarkTheme },
+                detectDarkMode = { false },
             ),
         )
     }

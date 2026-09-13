@@ -143,7 +143,6 @@ class DeckOverlayViewModel(
         _uiState.update {
             it.copy(
                 selectedCategoryId = null,
-                actionCards = emptyList(),
                 connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(it.rootActionCards),
                 isActionCardsLoading = false,
                 message = null,

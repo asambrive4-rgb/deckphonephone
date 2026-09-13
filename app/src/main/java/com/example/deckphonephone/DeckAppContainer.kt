@@ -1,3 +1,4 @@
+// 역할: 의존성 주입 및 앱 전역 UseCase 컨테이너
 package com.example.deckphonephone
 
 import android.content.Context
@@ -15,14 +16,10 @@ import com.example.deckphonephone.deck.application.ObserveConnectedBluetoothDevi
 import com.example.deckphonephone.deck.application.ObserveActionCardsUseCase
 import com.example.deckphonephone.deck.application.ObserveRootActionCardsUseCase
 import com.example.deckphonephone.deck.application.ObserveCategoriesUseCase
-import com.example.deckphonephone.deck.application.ObserveColorThemeUseCase
-import com.example.deckphonephone.deck.application.ObserveDarkThemeUseCase
 import com.example.deckphonephone.deck.application.ObserveOverlayHandPreferenceUseCase
 import com.example.deckphonephone.deck.application.ReorderActionCardsUseCase
 import com.example.deckphonephone.deck.application.ReorderHomeItemsUseCase
 import com.example.deckphonephone.deck.application.SetActionCardEnabledUseCase
-import com.example.deckphonephone.deck.application.SetColorThemeUseCase
-import com.example.deckphonephone.deck.application.SetDarkThemeUseCase
 import com.example.deckphonephone.deck.application.SetOverlayHandPreferenceUseCase
 import com.example.deckphonephone.deck.application.UpdateBluetoothDeviceActionCardUseCase
 import com.example.deckphonephone.deck.application.UpdateCategoryUseCase
@@ -78,10 +75,6 @@ class DeckAppContainer(context: Context) {
             bluetoothDeviceActionPort = bluetoothDeviceActionAdapter,
             wirelessDebuggingSettingsPort = wirelessDebuggingSettingsAdapter,
         ),
-        observeDarkTheme = ObserveDarkThemeUseCase(appPreferenceRepository),
-        setDarkTheme = SetDarkThemeUseCase(appPreferenceRepository),
-        observeColorTheme = ObserveColorThemeUseCase(appPreferenceRepository),
-        setColorTheme = SetColorThemeUseCase(appPreferenceRepository),
         observeOverlayHandPreference = ObserveOverlayHandPreferenceUseCase(appPreferenceRepository),
         setOverlayHandPreference = SetOverlayHandPreferenceUseCase(appPreferenceRepository),
         reorderHomeItems = ReorderHomeItemsUseCase(repository),
