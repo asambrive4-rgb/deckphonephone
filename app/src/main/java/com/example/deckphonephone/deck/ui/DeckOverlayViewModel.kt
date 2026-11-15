@@ -1,6 +1,6 @@
 package com.example.deckphonephone.deck.ui
 
-import com.example.deckphonephone.deck.application.BluetoothDeviceConnectionMatcher
+import com.example.deckphonephone.deck.application.ActionCardConnectionMatcher
 import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.DeckUseCases
 import com.example.deckphonephone.deck.domain.ActionCard
@@ -28,6 +28,7 @@ class DeckOverlayViewModel(
 
     private var cardsJob: Job? = null
     private var connectedBluetoothDevices: List<ConnectedBluetoothDevice> = emptyList()
+    private var isWirelessDebuggingEnabled: Boolean = false
 
     init {
         scope.launch {
@@ -39,11 +40,13 @@ class DeckOverlayViewModel(
             }.collect { (categories, rootCards) ->
                 _uiState.update { state ->
                     val displayedCards = if (state.selectedCategoryId == null) rootCards else state.actionCards
+                    val ids = connectedActionCardIds(displayedCards)
                     state.copy(
                         categories = categories,
                         rootActionCards = rootCards,
                         isCategoriesLoading = false,
-                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(displayedCards),
+                        connectedActionCardIds = ids,
+                        connectedBluetoothActionCardIds = ids,
                     )
                 }
             }
@@ -53,8 +56,23 @@ class DeckOverlayViewModel(
                 connectedBluetoothDevices = devices
                 _uiState.update { state ->
                     val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
+                    val ids = connectedActionCardIds(displayedCards)
                     state.copy(
-                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(displayedCards),
+                        connectedActionCardIds = ids,
+                        connectedBluetoothActionCardIds = ids,
+                    )
+                }
+            }
+        }
+        scope.launch {
+            useCases.observeWirelessDebuggingStatus().collect { isEnabled ->
+                isWirelessDebuggingEnabled = isEnabled
+                _uiState.update { state ->
+                    val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
+                    val ids = connectedActionCardIds(displayedCards)
+                    state.copy(
+                        connectedActionCardIds = ids,
+                        connectedBluetoothActionCardIds = ids,
                     )
                 }
             }
@@ -65,6 +83,7 @@ class DeckOverlayViewModel(
         _uiState.update {
             it.copy(
                 actionCards = emptyList(),
+                connectedActionCardIds = emptySet(),
                 connectedBluetoothActionCardIds = emptySet(),
                 isActionCardsLoading = true,
                 message = null,
@@ -74,11 +93,13 @@ class DeckOverlayViewModel(
         cardsJob?.cancel()
         cardsJob = scope.launch {
             useCases.observeActionCards(categoryId).collect { actionCards ->
+                val ids = connectedActionCardIds(actionCards)
                 _uiState.update {
                     it.copy(
                         selectedCategoryId = categoryId,
                         actionCards = actionCards,
-                        connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(actionCards),
+                        connectedActionCardIds = ids,
+                        connectedBluetoothActionCardIds = ids,
                         isActionCardsLoading = false,
                     )
                 }
@@ -141,19 +162,22 @@ class DeckOverlayViewModel(
         cardsJob?.cancel()
         cardsJob = null
         _uiState.update {
+            val ids = connectedActionCardIds(it.rootActionCards)
             it.copy(
                 selectedCategoryId = null,
-                connectedBluetoothActionCardIds = connectedBluetoothActionCardIds(it.rootActionCards),
+                connectedActionCardIds = ids,
+                connectedBluetoothActionCardIds = ids,
                 isActionCardsLoading = false,
                 message = null,
             )
         }
     }
 
-    private fun connectedBluetoothActionCardIds(actionCards: List<ActionCard>): Set<Long> {
-        return BluetoothDeviceConnectionMatcher.connectedActionCardIds(
+    private fun connectedActionCardIds(actionCards: List<ActionCard>): Set<Long> {
+        return ActionCardConnectionMatcher.connectedActionCardIds(
             actionCards = actionCards,
             connectedBluetoothDevices = connectedBluetoothDevices,
+            isWirelessDebuggingEnabled = isWirelessDebuggingEnabled,
         )
     }
 

@@ -13,6 +13,7 @@ import com.example.deckphonephone.deck.application.DeleteCategoryUseCase
 import com.example.deckphonephone.deck.application.ExecuteActionCardUseCase
 import com.example.deckphonephone.deck.application.ListPairedBluetoothDevicesUseCase
 import com.example.deckphonephone.deck.application.ObserveConnectedBluetoothDevicesUseCase
+import com.example.deckphonephone.deck.application.ObserveWirelessDebuggingStatusUseCase
 import com.example.deckphonephone.deck.application.ObserveActionCardsUseCase
 import com.example.deckphonephone.deck.application.ObserveRootActionCardsUseCase
 import com.example.deckphonephone.deck.application.ObserveCategoriesUseCase
@@ -35,6 +36,7 @@ import com.example.deckphonephone.deck.platform.AndroidConnectedBluetoothDevices
 import com.example.deckphonephone.deck.platform.AndroidOpenUrlAdapter
 import com.example.deckphonephone.deck.platform.AndroidPairedBluetoothDevicesAdapter
 import com.example.deckphonephone.deck.platform.AndroidWirelessDebuggingSettingsAdapter
+import com.example.deckphonephone.deck.platform.AndroidWirelessDebuggingStatusAdapter
 
 class DeckAppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -47,6 +49,7 @@ class DeckAppContainer(context: Context) {
     private val connectedBluetoothDevicesAdapter = AndroidConnectedBluetoothDevicesAdapter(appContext)
     private val bluetoothDeviceActionAdapter = AndroidBluetoothDeviceActionAdapter(appContext)
     private val wirelessDebuggingSettingsAdapter = AndroidWirelessDebuggingSettingsAdapter(appContext)
+    private val wirelessDebuggingStatusAdapter = AndroidWirelessDebuggingStatusAdapter(appContext)
 
     val useCases = DeckUseCases(
         createCategory = CreateCategoryUseCase(repository),
@@ -60,6 +63,9 @@ class DeckAppContainer(context: Context) {
         listPairedBluetoothDevices = ListPairedBluetoothDevicesUseCase(pairedBluetoothDevicesAdapter),
         observeConnectedBluetoothDevices = ObserveConnectedBluetoothDevicesUseCase(
             connectedBluetoothDevicesAdapter,
+        ),
+        observeWirelessDebuggingStatus = ObserveWirelessDebuggingStatusUseCase(
+            wirelessDebuggingStatusAdapter,
         ),
         observeActionCards = ObserveActionCardsUseCase(repository),
         observeRootActionCards = ObserveRootActionCardsUseCase(repository),

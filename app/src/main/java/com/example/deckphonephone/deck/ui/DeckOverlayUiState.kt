@@ -9,7 +9,8 @@ data class DeckOverlayUiState(
     val selectedCategoryId: Long? = null,
     val actionCards: List<ActionCard> = emptyList(),
     val rootActionCards: List<ActionCard> = emptyList(),
-    val connectedBluetoothActionCardIds: Set<Long> = emptySet(),
+    val connectedActionCardIds: Set<Long> = emptySet(),
+    val connectedBluetoothActionCardIds: Set<Long> = connectedActionCardIds,
     val isActionCardsLoading: Boolean = false,
     val message: String? = null,
 ) {

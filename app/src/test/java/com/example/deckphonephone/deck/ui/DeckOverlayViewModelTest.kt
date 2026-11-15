@@ -22,6 +22,8 @@ import com.example.deckphonephone.deck.application.ListPairedBluetoothDevicesUse
 import com.example.deckphonephone.deck.application.ObserveActionCardsUseCase
 import com.example.deckphonephone.deck.application.ObserveCategoriesUseCase
 import com.example.deckphonephone.deck.application.ObserveConnectedBluetoothDevicesUseCase
+import com.example.deckphonephone.deck.application.ObserveWirelessDebuggingStatusUseCase
+import com.example.deckphonephone.deck.application.WirelessDebuggingStatusPort
 import com.example.deckphonephone.deck.application.ObserveOverlayHandPreferenceUseCase
 import com.example.deckphonephone.deck.application.ObserveRootActionCardsUseCase
 import com.example.deckphonephone.deck.application.OpenUrlPort
@@ -236,6 +238,38 @@ class DeckOverlayViewModelTest {
         viewModel.clear()
     }
 
+    
+    @Test
+    fun `wireless debugging action card is recognized in connectedActionCardIds when wireless debugging is enabled`() {
+        val wirelessCard = ActionCard(
+            id = 77L,
+            categoryId = 1L,
+            title = "무선 디버깅",
+            operation = ActionCardOperation.WirelessDebugging,
+        )
+        val wirelessStatusFlow = MutableStateFlow(false)
+        val viewModel = DeckOverlayViewModel(
+            useCases = FakeDeckRepository(
+                actionCardsFlow = flowOf(listOf(wirelessCard)),
+            ).toUseCases(wirelessDebuggingStatusFlow = wirelessStatusFlow),
+            onFinished = {},
+            onTransientMessage = {},
+            dispatcher = Dispatchers.Unconfined,
+        )
+
+        viewModel.selectCategory(1L)
+
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.connectedActionCardIds)
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.connectedBluetoothActionCardIds)
+
+        wirelessStatusFlow.value = true
+
+        assertEquals(setOf(wirelessCard.id), viewModel.uiState.value.connectedActionCardIds)
+        assertEquals(setOf(wirelessCard.id), viewModel.uiState.value.connectedBluetoothActionCardIds)
+
+        viewModel.clear()
+    }
+
     @Test
     fun `home screen contains both categories and action cards in homeTiles`() {
         val card = textCard()
@@ -435,6 +469,7 @@ private class FakeAppPreferenceRepository : AppPreferenceRepository {
 
 private fun DeckRepository.toUseCases(
     connectedDevicesFlow: Flow<List<ConnectedBluetoothDevice>> = flowOf(emptyList()),
+    wirelessDebuggingStatusFlow: Flow<Boolean> = flowOf(false),
 ): DeckUseCases {
     val appPreferenceRepository = FakeAppPreferenceRepository()
 
@@ -450,6 +485,9 @@ private fun DeckRepository.toUseCases(
         listPairedBluetoothDevices = ListPairedBluetoothDevicesUseCase(EmptyPairedBluetoothDevicesPort),
         observeConnectedBluetoothDevices = ObserveConnectedBluetoothDevicesUseCase(
             FakeConnectedBluetoothDevicesPort(connectedDevicesFlow),
+        ),
+        observeWirelessDebuggingStatus = ObserveWirelessDebuggingStatusUseCase(
+            FakeWirelessDebuggingStatusPort(wirelessDebuggingStatusFlow),
         ),
         observeActionCards = ObserveActionCardsUseCase(this),
         observeRootActionCards = ObserveRootActionCardsUseCase(this),
@@ -504,4 +542,10 @@ private object AlwaysSuccessfulBluetoothDeviceActionPort : BluetoothDeviceAction
 private object AlwaysSuccessfulWirelessDebuggingSettingsPort : WirelessDebuggingSettingsPort {
     override suspend fun openWirelessDebuggingSettings(): WirelessDebuggingSettingsResult =
         WirelessDebuggingSettingsResult.Success
+}
+
+private class FakeWirelessDebuggingStatusPort(
+    private val statusFlow: Flow<Boolean>,
+) : WirelessDebuggingStatusPort {
+    override fun observeWirelessDebuggingStatus(): Flow<Boolean> = statusFlow
 }

@@ -96,7 +96,7 @@ internal fun CategoryCard(
 @Composable
 internal fun ActionCardView(
     card: ActionCard,
-    isConnectedBluetoothCard: Boolean,
+    isConnectedCard: Boolean,
     onClick: (ActionCard) -> Unit,
     onEdit: () -> Unit,
     onToggleEnabled: () -> Unit,
@@ -109,12 +109,12 @@ internal fun ActionCardView(
         modifier = Modifier.height(92.dp),
         enabled = card.isEnabled,
         containerColor = DeckUiColors.actionCardContainer,
-        breathingGlow = isConnectedBluetoothCard,
+        breathingGlow = isConnectedCard,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             DeckCardTextContent(
                 title = card.title,
-                badgeText = if (isConnectedBluetoothCard) "연결됨" else null,
+                badgeText = if (isConnectedCard) "연결됨" else null,
                 leadingIcon = {
                     ActionCardTypeIcon(
                         operation = card.operation,

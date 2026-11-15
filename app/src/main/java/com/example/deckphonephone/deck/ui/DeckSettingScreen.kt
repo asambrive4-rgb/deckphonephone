@@ -81,6 +81,8 @@ fun DeckSettingScreen(
     onDismissActionCardEdit: () -> Unit,
     onConfirmDelete: () -> Unit,
     onDismissDelete: () -> Unit,
+    isNotificationAccessGranted: Boolean = false,
+    onOpenNotificationAccessSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val selectedCategory = uiState.categories.firstOrNull { it.id == uiState.selectedCategoryId }
@@ -163,7 +165,7 @@ fun DeckSettingScreen(
             if (category == null) {
                 HomeScreen(
                     tiles = uiState.homeTiles,
-                    connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
+                    connectedActionCardIds = uiState.connectedActionCardIds,
                     onCreateChoiceRequested = onCreateChoiceRequested,
                     onCategorySelected = onCategorySelected,
                     onEditCategory = onEditCategory,
@@ -178,7 +180,7 @@ fun DeckSettingScreen(
             } else {
                 CategoryDetailScreen(
                     actionCards = uiState.actionCards,
-                    connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
+                    connectedActionCardIds = uiState.connectedActionCardIds,
                     onCreateActionCardRequested = onCreateActionCardRequested,
                     onActionCardClicked = onActionCardClicked,
                     onEditActionCard = onEditActionCard,
@@ -209,6 +211,8 @@ fun DeckSettingScreen(
             bluetoothDevices = uiState.pairedBluetoothDevices,
             selectedBluetoothDevice = uiState.selectedBluetoothDevice,
             isBluetoothDevicesLoading = uiState.isBluetoothDevicesLoading,
+            isNotificationAccessGranted = isNotificationAccessGranted,
+            onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
             onActionCardTitleChanged = onActionCardTitleChanged,
             onActionCardPayloadChanged = onActionCardPayloadChanged,
             onActionCardTypeChanged = onActionCardTypeChanged,
@@ -234,6 +238,8 @@ fun DeckSettingScreen(
         AppSettingsDialog(
             isRightHanded = uiState.overlayHandPreference == OverlayHandPreference.Right,
             onRightHandedChanged = onOverlayRightHandedChanged,
+            isNotificationAccessGranted = isNotificationAccessGranted,
+            onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
             onDismiss = onDismissAppSettings,
         )
     }
@@ -252,6 +258,8 @@ fun DeckSettingScreen(
             editState = editState,
             bluetoothDevices = uiState.pairedBluetoothDevices,
             isBluetoothDevicesLoading = uiState.isBluetoothDevicesLoading,
+            isNotificationAccessGranted = isNotificationAccessGranted,
+            onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
             onTitleChanged = onEditingActionCardTitleChanged,
             onPayloadChanged = onEditingActionCardPayloadChanged,
             onActionCardTypeChanged = onEditingActionCardTypeChanged,
@@ -274,7 +282,7 @@ fun DeckSettingScreen(
 @Composable
 private fun HomeScreen(
     tiles: List<HomeOverlayTile>,
-    connectedBluetoothActionCardIds: Set<Long>,
+    connectedActionCardIds: Set<Long>,
     onCreateChoiceRequested: () -> Unit,
     onCategorySelected: (Long) -> Unit,
     onEditCategory: (DeckCategory) -> Unit,
@@ -322,7 +330,7 @@ private fun HomeScreen(
                     is HomeOverlayTile.ActionCardTile -> {
                         ActionCardView(
                             card = tile.card,
-                            isConnectedBluetoothCard = tile.card.id in connectedBluetoothActionCardIds,
+                            isConnectedCard = tile.card.id in connectedActionCardIds,
                             onClick = onActionCardClicked,
                             onEdit = { onEditActionCard(tile.card) },
                             onToggleEnabled = { onToggleActionCardEnabled(tile.card) },
@@ -345,7 +353,7 @@ private fun HomeScreen(
 @Composable
 private fun CategoryDetailScreen(
     actionCards: List<ActionCard>,
-    connectedBluetoothActionCardIds: Set<Long>,
+    connectedActionCardIds: Set<Long>,
     onCreateActionCardRequested: () -> Unit,
     onActionCardClicked: (ActionCard) -> Unit,
     onEditActionCard: (ActionCard) -> Unit,
@@ -379,7 +387,7 @@ private fun CategoryDetailScreen(
             ) {
                 ActionCardView(
                     card = card,
-                    isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
+                    isConnectedCard = card.id in connectedActionCardIds,
                     onClick = onActionCardClicked,
                     onEdit = { onEditActionCard(card) },
                     onToggleEnabled = { onToggleActionCardEnabled(card) },

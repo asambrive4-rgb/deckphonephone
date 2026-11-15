@@ -21,6 +21,8 @@ import com.example.deckphonephone.deck.application.ListPairedBluetoothDevicesUse
 import com.example.deckphonephone.deck.application.ObserveActionCardsUseCase
 import com.example.deckphonephone.deck.application.ObserveCategoriesUseCase
 import com.example.deckphonephone.deck.application.ObserveConnectedBluetoothDevicesUseCase
+import com.example.deckphonephone.deck.application.ObserveWirelessDebuggingStatusUseCase
+import com.example.deckphonephone.deck.application.WirelessDebuggingStatusPort
 import com.example.deckphonephone.deck.application.ObserveOverlayHandPreferenceUseCase
 import com.example.deckphonephone.deck.application.ObserveRootActionCardsUseCase
 import com.example.deckphonephone.deck.application.OpenUrlPort
@@ -446,6 +448,7 @@ private class FakeSettingAppPreferenceRepository : AppPreferenceRepository {
 private fun DeckRepository.toUseCases(
     appPreferenceRepository: AppPreferenceRepository = FakeSettingAppPreferenceRepository(),
     connectedDevicesFlow: Flow<List<ConnectedBluetoothDevice>> = flowOf(emptyList()),
+    wirelessDebuggingStatusFlow: Flow<Boolean> = flowOf(false),
 ): DeckUseCases {
     return DeckUseCases(
         createCategory = CreateCategoryUseCase(this),
@@ -459,6 +462,9 @@ private fun DeckRepository.toUseCases(
         listPairedBluetoothDevices = ListPairedBluetoothDevicesUseCase(EmptySettingPairedBluetoothDevicesPort),
         observeConnectedBluetoothDevices = ObserveConnectedBluetoothDevicesUseCase(
             FakeSettingConnectedBluetoothDevicesPort(connectedDevicesFlow),
+        ),
+        observeWirelessDebuggingStatus = ObserveWirelessDebuggingStatusUseCase(
+            FakeSettingWirelessDebuggingStatusPort(wirelessDebuggingStatusFlow),
         ),
         observeActionCards = ObserveActionCardsUseCase(this),
         observeRootActionCards = ObserveRootActionCardsUseCase(this),
@@ -513,4 +519,10 @@ private object AlwaysSuccessfulSettingBluetoothDeviceActionPort : BluetoothDevic
 private object AlwaysSuccessfulSettingWirelessDebuggingSettingsPort : WirelessDebuggingSettingsPort {
     override suspend fun openWirelessDebuggingSettings(): WirelessDebuggingSettingsResult =
         WirelessDebuggingSettingsResult.Success
+}
+
+private class FakeSettingWirelessDebuggingStatusPort(
+    private val statusFlow: Flow<Boolean>,
+) : WirelessDebuggingStatusPort {
+    override fun observeWirelessDebuggingStatus(): Flow<Boolean> = statusFlow
 }

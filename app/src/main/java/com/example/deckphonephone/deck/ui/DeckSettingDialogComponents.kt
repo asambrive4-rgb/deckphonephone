@@ -45,6 +45,8 @@ import com.example.deckphonephone.ui.theme.BibataTextSecondary
 internal fun AppSettingsDialog(
     isRightHanded: Boolean,
     onRightHandedChanged: (Boolean) -> Unit,
+    isNotificationAccessGranted: Boolean = false,
+    onOpenNotificationAccessSettings: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     DeckDialog(
@@ -68,7 +70,59 @@ internal fun AppSettingsDialog(
                 checked = isRightHanded,
                 onCheckedChange = onRightHandedChanged,
             )
+            AppSettingsActionRow(
+                title = "알림 접근 권한",
+                description = if (isNotificationAccessGranted) {
+                    "허용됨 · 실제 무선 ADB 연결 시 불빛 표시"
+                } else {
+                    "필요함 · 실제 무선 ADB 연결 감지를 위해 허용해 주세요"
+                },
+                buttonText = if (isNotificationAccessGranted) "설정" else "허용",
+                buttonVariant = if (isNotificationAccessGranted) {
+                    DeckButtonVariant.Secondary
+                } else {
+                    DeckButtonVariant.Primary
+                },
+                onActionClick = onOpenNotificationAccessSettings,
+            )
         }
+    }
+}
+
+@Composable
+private fun AppSettingsActionRow(
+    title: String,
+    description: String,
+    buttonText: String,
+    buttonVariant: DeckButtonVariant,
+    onActionClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = BibataTextPrimary,
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = BibataTextSecondary,
+            )
+        }
+        DeckButton(
+            text = buttonText,
+            onClick = onActionClick,
+            variant = buttonVariant,
+            minHeight = 40.dp,
+        )
     }
 }
 
@@ -160,6 +214,8 @@ internal fun ActionCardEditDialog(
     editState: ActionCardEditState,
     bluetoothDevices: List<PairedBluetoothDevice>,
     isBluetoothDevicesLoading: Boolean,
+    isNotificationAccessGranted: Boolean = false,
+    onOpenNotificationAccessSettings: () -> Unit = {},
     onTitleChanged: (String) -> Unit,
     onPayloadChanged: (String) -> Unit,
     onActionCardTypeChanged: (ActionCardType) -> Unit,
@@ -234,19 +290,10 @@ internal fun ActionCardEditDialog(
                     onDeviceSelected = onBluetoothDeviceSelected,
                 )
             } else if (editState.selectedActionCardType == ActionCardType.WirelessDebugging) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = DeckUiColors.emptyCardContainer,
-                    border = BorderStroke(1.5.dp, DeckUiColors.cardBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "카드를 탭하면 무선 디버깅 설정 화면으로 이동합니다.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = BibataTextSecondary,
-                        modifier = Modifier.padding(14.dp),
-                    )
-                }
+                WirelessDebuggingInfoBox(
+                    isNotificationAccessGranted = isNotificationAccessGranted,
+                    onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
+                )
             } else {
                 DeckTextField(
                     value = editState.payload,
@@ -443,6 +490,8 @@ internal fun CreateItemDialog(
     bluetoothDevices: List<PairedBluetoothDevice>,
     selectedBluetoothDevice: PairedBluetoothDevice?,
     isBluetoothDevicesLoading: Boolean,
+    isNotificationAccessGranted: Boolean = false,
+    onOpenNotificationAccessSettings: () -> Unit = {},
     onActionCardTitleChanged: (String) -> Unit,
     onActionCardPayloadChanged: (String) -> Unit,
     onActionCardTypeChanged: (ActionCardType) -> Unit,
@@ -635,19 +684,10 @@ internal fun CreateItemDialog(
                                 onDeviceSelected = onBluetoothDeviceSelected,
                             )
                         } else if (selectedActionCardType == ActionCardType.WirelessDebugging) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = DeckUiColors.emptyCardContainer,
-                                border = BorderStroke(1.5.dp, DeckUiColors.cardBorder),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = "카드를 탭하면 무선 디버깅 설정 화면으로 이동합니다.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = BibataTextSecondary,
-                                    modifier = Modifier.padding(14.dp),
-                                )
-                            }
+                            WirelessDebuggingInfoBox(
+                                isNotificationAccessGranted = isNotificationAccessGranted,
+                                onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
+                            )
                         } else {
                             DeckTextField(
                                 value = actionCardPayload,
@@ -728,4 +768,42 @@ private fun CreateChoiceCard(
         }
     }
 }
+
+@Composable
+private fun WirelessDebuggingInfoBox(
+    isNotificationAccessGranted: Boolean,
+    onOpenNotificationAccessSettings: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = DeckUiColors.emptyCardContainer,
+        border = BorderStroke(1.5.dp, DeckUiColors.cardBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "카드를 탭하면 무선 디버깅 설정 화면으로 이동합니다.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = BibataTextSecondary,
+            )
+            if (!isNotificationAccessGranted) {
+                Text(
+                    text = "실제 ADB 연결 시 카드 불빛을 켜려면 알림 접근 권한이 필요합니다.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BibataTextSecondary,
+                )
+                DeckButton(
+                    text = "알림 접근 권한 설정",
+                    onClick = onOpenNotificationAccessSettings,
+                    variant = DeckButtonVariant.Secondary,
+                    minHeight = 40.dp,
+                )
+            }
+        }
+    }
+}
+
 

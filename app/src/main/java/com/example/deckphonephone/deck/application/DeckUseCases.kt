@@ -12,6 +12,7 @@ data class DeckUseCases(
     val createWirelessDebuggingActionCard: CreateWirelessDebuggingActionCardUseCase,
     val listPairedBluetoothDevices: ListPairedBluetoothDevicesUseCase,
     val observeConnectedBluetoothDevices: ObserveConnectedBluetoothDevicesUseCase,
+    val observeWirelessDebuggingStatus: ObserveWirelessDebuggingStatusUseCase,
     val observeActionCards: ObserveActionCardsUseCase,
     val observeRootActionCards: ObserveRootActionCardsUseCase,
     val updateTextActionCard: UpdateTextActionCardUseCase,

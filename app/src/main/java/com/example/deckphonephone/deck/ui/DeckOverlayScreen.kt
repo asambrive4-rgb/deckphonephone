@@ -143,7 +143,7 @@ private fun DeckOverlayScreenContent(
                         if (targetCategory == null) {
                             HomeOverlayGrid(
                                 tiles = uiState.homeTiles,
-                                connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
+                                connectedActionCardIds = uiState.connectedActionCardIds,
                                 onCategorySelected = onCategorySelected,
                                 onActionCardClicked = onActionCardClicked,
                                 onReorderHomeTiles = onReorderHomeTiles,
@@ -152,7 +152,7 @@ private fun DeckOverlayScreenContent(
                         } else {
                             ActionCardGrid(
                                 actionCards = uiState.actionCards,
-                                connectedBluetoothActionCardIds = uiState.connectedBluetoothActionCardIds,
+                                connectedActionCardIds = uiState.connectedActionCardIds,
                                 onActionCardClicked = onActionCardClicked,
                                 onReorderActionCards = onReorderActionCards,
                                 onEmptyClicked = onSettingsClicked,
@@ -230,7 +230,7 @@ private fun OverlayHeader(
 @Composable
 private fun HomeOverlayGrid(
     tiles: List<HomeOverlayTile>,
-    connectedBluetoothActionCardIds: Set<Long>,
+    connectedActionCardIds: Set<Long>,
     onCategorySelected: (Long) -> Unit,
     onActionCardClicked: (ActionCard) -> Unit,
     onReorderHomeTiles: (List<HomeOverlayTile>) -> Unit,
@@ -277,7 +277,7 @@ private fun HomeOverlayGrid(
                     is HomeOverlayTile.ActionCardTile -> {
                         OverlayActionCard(
                             card = tile.card,
-                            isConnectedBluetoothCard = tile.card.id in connectedBluetoothActionCardIds,
+                            isConnectedCard = tile.card.id in connectedActionCardIds,
                             onClick = onActionCardClicked,
                         )
                     }
@@ -290,7 +290,7 @@ private fun HomeOverlayGrid(
 @Composable
 private fun ActionCardGrid(
     actionCards: List<ActionCard>,
-    connectedBluetoothActionCardIds: Set<Long>,
+    connectedActionCardIds: Set<Long>,
     onActionCardClicked: (ActionCard) -> Unit,
     onReorderActionCards: (List<ActionCard>) -> Unit,
     onEmptyClicked: () -> Unit,
@@ -328,7 +328,7 @@ private fun ActionCardGrid(
             ) {
                 OverlayActionCard(
                     card = card,
-                    isConnectedBluetoothCard = card.id in connectedBluetoothActionCardIds,
+                    isConnectedCard = card.id in connectedActionCardIds,
                     onClick = onActionCardClicked,
                 )
             }
@@ -357,7 +357,7 @@ private fun OverlayCategoryCard(
 @Composable
 private fun OverlayActionCard(
     card: ActionCard,
-    isConnectedBluetoothCard: Boolean,
+    isConnectedCard: Boolean,
     onClick: (ActionCard) -> Unit,
 ) {
     DeckCardSurface(
@@ -365,11 +365,11 @@ private fun OverlayActionCard(
         modifier = Modifier.height(92.dp),
         enabled = card.isEnabled,
         containerColor = DeckUiColors.actionCardContainer,
-        breathingGlow = isConnectedBluetoothCard,
+        breathingGlow = isConnectedCard,
     ) {
         DeckCardTextContent(
             title = card.title,
-            badgeText = if (isConnectedBluetoothCard) "연결됨" else null,
+            badgeText = if (isConnectedCard) "연결됨" else null,
             leadingIcon = {
                 ActionCardTypeIcon(
                     operation = card.operation,

@@ -1,15 +1,26 @@
 // 역할: Deck 설정 화면의 상태 수집 및 권한/이벤트 라우팅 컴포저블
 package com.example.deckphonephone.deck.ui
 
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.deckphonephone.deck.platform.AndroidNotificationAccessGateway
 import com.example.deckphonephone.deck.platform.rememberBluetoothConnectPermissionRequester
+import kotlinx.coroutines.launch
 
 @Composable
 fun DeckSettingRoute(
@@ -19,10 +30,31 @@ fun DeckSettingRoute(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = rememberCoroutineScope()
+    val notificationAccessGateway = remember(context) {
+        AndroidNotificationAccessGateway(context)
+    }
+    var isNotificationAccessGranted by remember(notificationAccessGateway) {
+        mutableStateOf(notificationAccessGateway.isNotificationAccessGranted())
+    }
     val requestBluetoothPermissionOrLoadDevices = rememberBluetoothConnectPermissionRequester(
         onPermissionGranted = viewModel::loadPairedBluetoothDevices,
         onPermissionDenied = viewModel::bluetoothPermissionDenied,
     )
+
+    DisposableEffect(lifecycleOwner, notificationAccessGateway) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isNotificationAccessGranted = notificationAccessGateway.isNotificationAccessGranted()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     LaunchedEffect(
         uiState.isCreatingActionCard,
@@ -53,6 +85,23 @@ fun DeckSettingRoute(
     }
 
     if (uiState.isCategoriesLoading) return
+
+    val openNotificationAccessSettings: () -> Unit = {
+        val opened = runCatching {
+            context.startActivity(notificationAccessGateway.createPermissionSettingsIntent())
+        }.recoverCatching { throwable ->
+            if (throwable is ActivityNotFoundException || throwable is SecurityException) {
+                context.startActivity(notificationAccessGateway.createFallbackSettingsIntent())
+            } else {
+                throw throwable
+            }
+        }.isSuccess
+        if (!opened) {
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar("알림 접근 설정 화면을 열지 못했습니다.")
+            }
+        }
+    }
 
     DeckSettingScreen(
         uiState = uiState,
@@ -95,6 +144,8 @@ fun DeckSettingRoute(
         onDismissActionCardEdit = viewModel::dismissActionCardEdit,
         onConfirmDelete = viewModel::confirmDelete,
         onDismissDelete = viewModel::dismissDeleteConfirmation,
+        isNotificationAccessGranted = isNotificationAccessGranted,
+        onOpenNotificationAccessSettings = openNotificationAccessSettings,
         modifier = modifier,
     )
 }
