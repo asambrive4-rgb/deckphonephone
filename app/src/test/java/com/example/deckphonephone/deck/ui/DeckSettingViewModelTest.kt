@@ -363,6 +363,63 @@ class DeckSettingViewModelTest {
             viewModel.uiState.value.connectedBluetoothActionCardIds,
         )
     }
+
+    @Test
+    fun `editing root action card on home screen succeeds`() {
+        val rootCard = ActionCard(
+            id = 99L,
+            categoryId = null,
+            title = "기존 홈 카드",
+            operation = ActionCardOperation.CopyText("old"),
+        )
+        val repository = FakeSettingDeckRepository(
+            initialActionCards = listOf(rootCard),
+        )
+        val viewModel = DeckSettingViewModel(
+            useCases = repository.toUseCases(),
+            dispatcher = Dispatchers.Unconfined,
+        )
+
+        viewModel.requestEditActionCard(rootCard)
+        viewModel.onEditingActionCardTitleChanged("수정된 홈 카드")
+        viewModel.onEditingActionCardPayloadChanged("new")
+        viewModel.saveActionCardEdit()
+
+        assertEquals(null, viewModel.uiState.value.editingActionCard)
+        assertEquals("액션 카드를 수정했습니다.", viewModel.uiState.value.message)
+        assertEquals("수정된 홈 카드", viewModel.uiState.value.rootActionCards.single().title)
+        assertEquals(
+            ActionCardOperation.CopyText("new"),
+            viewModel.uiState.value.rootActionCards.single().operation,
+        )
+    }
+
+    @Test
+    fun `deleting selected category restores connected ids for home root cards`() {
+        val rootWirelessCard = ActionCard(
+            id = 77L,
+            categoryId = null,
+            title = "무선 디버깅",
+            operation = ActionCardOperation.WirelessDebugging,
+        )
+        val repository = FakeSettingDeckRepository(
+            initialActionCards = listOf(rootWirelessCard),
+        )
+        val viewModel = DeckSettingViewModel(
+            useCases = repository.toUseCases(
+                wirelessDebuggingStatusFlow = flowOf(true),
+            ),
+            dispatcher = Dispatchers.Unconfined,
+        )
+        val category = viewModel.uiState.value.categories.single()
+
+        viewModel.selectCategory(category.id)
+        viewModel.requestDeleteCategory(category)
+        viewModel.confirmDelete()
+
+        assertEquals(null, viewModel.uiState.value.selectedCategoryId)
+        assertEquals(setOf(rootWirelessCard.id), viewModel.uiState.value.connectedActionCardIds)
+    }
 }
 
 private class FakeSettingDeckRepository(
@@ -426,7 +483,12 @@ private class FakeSettingDeckRepository(
 
     override suspend fun deleteCategory(categoryId: Long) = Unit
 
-    override suspend fun updateActionCard(card: ActionCard): ActionCard = card
+    override suspend fun updateActionCard(card: ActionCard): ActionCard {
+        actionCards.value = actionCards.value.map { existing ->
+            if (existing.id == card.id) card else existing
+        }
+        return card
+    }
 
     override suspend fun deleteActionCard(actionCardId: Long) = Unit
 
@@ -472,6 +534,9 @@ private fun DeckRepository.toUseCases(
         updateWebActionCard = UpdateWebActionCardUseCase(this),
         updateBluetoothDeviceActionCard = UpdateBluetoothDeviceActionCardUseCase(this),
         updateWirelessDebuggingActionCard = UpdateWirelessDebuggingActionCardUseCase(this),
+        createLaunchAppActionCard = com.example.deckphonephone.deck.application.CreateLaunchAppActionCardUseCase(this),
+        listInstalledApps = com.example.deckphonephone.deck.application.ListInstalledAppsUseCase(EmptySettingInstalledAppsPort),
+        updateLaunchAppActionCard = com.example.deckphonephone.deck.application.UpdateLaunchAppActionCardUseCase(this),
         deleteActionCard = DeleteActionCardUseCase(this),
         setActionCardEnabled = SetActionCardEnabledUseCase(this),
         executeActionCard = ExecuteActionCardUseCase(
@@ -479,6 +544,7 @@ private fun DeckRepository.toUseCases(
             copyTextPort = AlwaysSuccessfulSettingCopyTextPort,
             bluetoothDeviceActionPort = AlwaysSuccessfulSettingBluetoothDeviceActionPort,
             wirelessDebuggingSettingsPort = AlwaysSuccessfulSettingWirelessDebuggingSettingsPort,
+            launchInstalledAppPort = AlwaysSuccessfulSettingLaunchInstalledAppPort,
         ),
         observeOverlayHandPreference = ObserveOverlayHandPreferenceUseCase(appPreferenceRepository),
         setOverlayHandPreference = SetOverlayHandPreferenceUseCase(appPreferenceRepository),
@@ -525,4 +591,16 @@ private class FakeSettingWirelessDebuggingStatusPort(
     private val statusFlow: Flow<Boolean>,
 ) : WirelessDebuggingStatusPort {
     override fun observeWirelessDebuggingStatus(): Flow<Boolean> = statusFlow
+}
+
+private object EmptySettingInstalledAppsPort : com.example.deckphonephone.deck.application.InstalledAppsPort {
+    override suspend fun listInstalledApps(): com.example.deckphonephone.deck.application.InstalledAppsResult {
+        return com.example.deckphonephone.deck.application.InstalledAppsResult.Success(emptyList())
+    }
+}
+
+private object AlwaysSuccessfulSettingLaunchInstalledAppPort : com.example.deckphonephone.deck.application.LaunchInstalledAppPort {
+    override suspend fun launchInstalledApp(packageName: String): com.example.deckphonephone.deck.application.LaunchInstalledAppResult {
+        return com.example.deckphonephone.deck.application.LaunchInstalledAppResult.Success
+    }
 }

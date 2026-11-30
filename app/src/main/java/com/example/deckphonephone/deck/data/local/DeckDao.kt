@@ -3,6 +3,7 @@ package com.example.deckphonephone.deck.data.local
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -55,4 +56,81 @@ interface DeckDao {
 
     @Query("SELECT * FROM action_cards WHERE id = :id")
     suspend fun getActionCard(id: Long): ActionCardEntity?
+
+    @Transaction
+    suspend fun insertCategoryAtEnd(category: CategoryEntity): CategoryEntity {
+        val maxCategoryOrder = getMaxCategoryOrderIndex() ?: -1
+        val maxRootOrder = getMaxRootActionCardOrderIndex() ?: -1
+        val nextOrder = maxOf(maxCategoryOrder, maxRootOrder) + 1
+        val entity = category.copy(orderIndex = nextOrder)
+        val id = insertCategory(entity)
+        return entity.copy(id = id)
+    }
+
+    @Transaction
+    suspend fun insertActionCardAtEnd(card: ActionCardEntity): ActionCardEntity {
+        val categoryId = card.categoryId
+        val nextOrder = if (categoryId == null) {
+            val maxCategoryOrder = getMaxCategoryOrderIndex() ?: -1
+            val maxRootOrder = getMaxRootActionCardOrderIndex() ?: -1
+            maxOf(maxCategoryOrder, maxRootOrder) + 1
+        } else {
+            (getMaxActionCardOrderIndex(categoryId) ?: -1) + 1
+        }
+        val entity = card.copy(orderIndex = nextOrder)
+        val id = insertActionCard(entity)
+        return entity.copy(id = id)
+    }
+
+    @Transaction
+    suspend fun updateCategoryAtomic(
+        id: Long,
+        name: String,
+        description: String,
+        isEnabled: Boolean,
+    ): CategoryEntity {
+        val existing = requireNotNull(getCategory(id)) {
+            "Category was not found: $id"
+        }
+        val updated = existing.copy(
+            name = name,
+            description = description,
+            isEnabled = isEnabled,
+        )
+        updateCategory(updated)
+        return updated
+    }
+
+    @Transaction
+    suspend fun updateActionCardAtomic(
+        id: Long,
+        transform: (ActionCardEntity) -> ActionCardEntity,
+    ): ActionCardEntity {
+        val existing = requireNotNull(getActionCard(id)) {
+            "Action card was not found: $id"
+        }
+        val updated = transform(existing)
+        updateActionCard(updated)
+        return updated
+    }
+
+    @Transaction
+    suspend fun reorderHomeItemsAtomic(
+        categoryOrders: List<Pair<Long, Int>>,
+        actionCardOrders: List<Pair<Long, Int>>,
+    ) {
+        categoryOrders.forEach { (id, orderIndex) ->
+            updateCategoryOrder(id, orderIndex)
+        }
+        actionCardOrders.forEach { (id, orderIndex) ->
+            updateActionCardOrder(id, orderIndex)
+        }
+    }
+
+    @Transaction
+    suspend fun reorderActionCardsAtomic(cardIds: List<Long>) {
+        cardIds.forEachIndexed { index, id ->
+            updateActionCardOrder(id, index)
+        }
+    }
 }

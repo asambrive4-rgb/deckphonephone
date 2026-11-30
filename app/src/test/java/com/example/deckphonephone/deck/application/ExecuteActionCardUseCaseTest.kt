@@ -11,11 +11,13 @@ class ExecuteActionCardUseCaseTest {
     private val copyTextPort = FakeCopyTextPort()
     private val bluetoothDeviceActionPort = FakeBluetoothDeviceActionPort()
     private val wirelessDebuggingSettingsPort = FakeWirelessDebuggingSettingsPort()
+    private val launchInstalledAppPort = FakeLaunchInstalledAppPort()
     private val executeActionCard = ExecuteActionCardUseCase(
         openUrlPort = openUrlPort,
         copyTextPort = copyTextPort,
         bluetoothDeviceActionPort = bluetoothDeviceActionPort,
         wirelessDebuggingSettingsPort = wirelessDebuggingSettingsPort,
+        launchInstalledAppPort = launchInstalledAppPort,
     )
 
     @Test
@@ -197,6 +199,54 @@ class ExecuteActionCardUseCaseTest {
 
         assertEquals(ExecuteActionCardResult.WirelessDebuggingSettingsOpenFailed, result)
         assertEquals(1, wirelessDebuggingSettingsPort.openCount)
+    }
+    @Test
+    fun `launch app card launches package through port`() = runBlocking {
+        val card = ActionCard(
+            id = 10L,
+            categoryId = 1L,
+            title = "카카오톡",
+            operation = ActionCardOperation.LaunchApp(
+                packageName = "com.kakao.talk",
+                appLabel = "카카오톡",
+            ),
+            isEnabled = true,
+        )
+
+        val result = executeActionCard(card)
+
+        assertEquals(ExecuteActionCardResult.LaunchedApp("카카오톡"), result)
+        assertEquals(listOf("com.kakao.talk"), launchInstalledAppPort.launchedPackages)
+    }
+
+    @Test
+    fun `launch app card returns failure when app cannot be launched`() = runBlocking {
+        launchInstalledAppPort.result = LaunchInstalledAppResult.Failure
+        val card = ActionCard(
+            id = 10L,
+            categoryId = 1L,
+            title = "삭제된 앱",
+            operation = ActionCardOperation.LaunchApp(
+                packageName = "com.example.removed",
+                appLabel = "삭제된 앱",
+            ),
+            isEnabled = true,
+        )
+
+        val result = executeActionCard(card)
+
+        assertEquals(ExecuteActionCardResult.LaunchAppFailed("삭제된 앱"), result)
+        assertEquals(listOf("com.example.removed"), launchInstalledAppPort.launchedPackages)
+    }
+}
+
+private class FakeLaunchInstalledAppPort : LaunchInstalledAppPort {
+    val launchedPackages = mutableListOf<String>()
+    var result: LaunchInstalledAppResult = LaunchInstalledAppResult.Success
+
+    override suspend fun launchInstalledApp(packageName: String): LaunchInstalledAppResult {
+        launchedPackages += packageName
+        return result
     }
 }
 

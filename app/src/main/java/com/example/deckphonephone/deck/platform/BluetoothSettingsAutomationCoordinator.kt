@@ -30,20 +30,30 @@ object BluetoothSettingsAutomationCoordinator {
         }
     }
 
-    @Synchronized
     fun tryStart(
         request: BluetoothSettingsAutomationRequest,
         nowMillis: Long = SystemClock.elapsedRealtime(),
+        notifyListener: Boolean = true,
     ): Boolean {
-        expireIfNeededLocked(nowMillis)
-        if (pendingRequest != null) return false
+        val listenerToNotify = synchronized(this) {
+            expireIfNeededLocked(nowMillis)
+            if (pendingRequest != null) return false
 
-        pendingRequest = PendingRequest(
-            request = request,
-            startedAtMillis = nowMillis,
-        )
-        pendingRequestListener?.invoke()
+            pendingRequest = PendingRequest(
+                request = request,
+                startedAtMillis = nowMillis,
+            )
+            if (notifyListener) pendingRequestListener else null
+        }
+        listenerToNotify?.invoke()
         return true
+    }
+
+    fun notifyPendingRequest() {
+        val listenerToNotify = synchronized(this) {
+            if (pendingRequest != null) pendingRequestListener else null
+        }
+        listenerToNotify?.invoke()
     }
 
     @Synchronized
@@ -59,6 +69,7 @@ object BluetoothSettingsAutomationCoordinator {
         stateBeforeClick: BluetoothSettingsDeviceState,
         nowMillis: Long = SystemClock.elapsedRealtime(),
     ): BluetoothSettingsClickedRequest? {
+        expireIfNeededLocked(nowMillis)
         val pending = pendingRequest ?: return null
         val clicked = pending.copy(
             clickedAtMillis = nowMillis,

@@ -10,15 +10,19 @@ class DeckWirelessDebuggingNotificationListenerService : NotificationListenerSer
         super.onListenerConnected()
         val currentNotifications = runCatching { activeNotifications.orEmpty() }
             .getOrDefault(emptyArray())
+            .asSequence()
+            .filter { it.packageName == SYSTEM_NOTIFICATION_PACKAGE }
             .mapNotNull { sbn ->
                 val key = sbn.key ?: return@mapNotNull null
                 key to sbn.toSnapshot()
             }
+            .toList()
         WirelessDebuggingNotificationState.tracker.onListenerConnected(currentNotifications)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val statusBarNotification = sbn ?: return
+        if (statusBarNotification.packageName != SYSTEM_NOTIFICATION_PACKAGE) return
         val key = statusBarNotification.key ?: return
         WirelessDebuggingNotificationState.tracker.onNotificationPosted(
             key = key,
@@ -28,6 +32,7 @@ class DeckWirelessDebuggingNotificationListenerService : NotificationListenerSer
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         val statusBarNotification = sbn ?: return
+        if (statusBarNotification.packageName != SYSTEM_NOTIFICATION_PACKAGE) return
         val key = statusBarNotification.key ?: return
         WirelessDebuggingNotificationState.tracker.onNotificationRemoved(key)
     }
@@ -35,6 +40,11 @@ class DeckWirelessDebuggingNotificationListenerService : NotificationListenerSer
     override fun onListenerDisconnected() {
         WirelessDebuggingNotificationState.tracker.onListenerDisconnected()
         super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        WirelessDebuggingNotificationState.tracker.onListenerDisconnected()
+        super.onDestroy()
     }
 
     private fun StatusBarNotification.toSnapshot(): WirelessDebuggingNotificationSnapshot {
@@ -46,5 +56,9 @@ class DeckWirelessDebuggingNotificationListenerService : NotificationListenerSer
             title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
             text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString(),
         )
+    }
+
+    private companion object {
+        const val SYSTEM_NOTIFICATION_PACKAGE = "android"
     }
 }

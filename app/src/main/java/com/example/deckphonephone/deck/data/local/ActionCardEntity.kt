@@ -35,6 +35,10 @@ data class ActionCardEntity(
     val bluetoothDeviceName: String? = null,
     @ColumnInfo(name = "bluetooth_device_address")
     val bluetoothDeviceAddress: String? = null,
+    @ColumnInfo(name = "app_package_name")
+    val appPackageName: String? = null,
+    @ColumnInfo(name = "app_label")
+    val appLabel: String? = null,
     @ColumnInfo(name = "is_enabled")
     val isEnabled: Boolean = true,
     @ColumnInfo(name = "order_index")

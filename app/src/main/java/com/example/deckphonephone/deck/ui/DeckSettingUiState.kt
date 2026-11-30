@@ -1,6 +1,7 @@
 // 역할: Deck 설정 화면 UI 상태 모델
 package com.example.deckphonephone.deck.ui
 
+import com.example.deckphonephone.deck.application.InstalledApp
 import com.example.deckphonephone.deck.application.OverlayHandPreference
 import com.example.deckphonephone.deck.application.PairedBluetoothDevice
 import com.example.deckphonephone.deck.domain.ActionCard
@@ -21,6 +22,9 @@ data class DeckSettingUiState(
     val selectedActionCardType: ActionCardType = ActionCardType.Text,
     val selectedBluetoothDevice: PairedBluetoothDevice? = null,
     val pairedBluetoothDevices: List<PairedBluetoothDevice> = emptyList(),
+    val selectedInstalledApp: InstalledApp? = null,
+    val installedApps: List<InstalledApp> = emptyList(),
+    val isInstalledAppsLoading: Boolean = false,
     val connectedActionCardIds: Set<Long> = emptySet(),
     val connectedBluetoothActionCardIds: Set<Long> = connectedActionCardIds,
     val isBluetoothDevicesLoading: Boolean = false,
@@ -48,12 +52,14 @@ data class ActionCardEditState(
     val selectedActionCardType: ActionCardType,
     val selectedBluetoothDevice: PairedBluetoothDevice?,
     val isEnabled: Boolean,
+    val selectedInstalledApp: InstalledApp? = null,
 )
 
 enum class ActionCardType {
     Text,
     Web,
     Bluetooth,
+    LaunchApp,
     WirelessDebugging,
 }
 

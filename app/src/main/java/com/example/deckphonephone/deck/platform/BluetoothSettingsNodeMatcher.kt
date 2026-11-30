@@ -51,15 +51,24 @@ object BluetoothSettingsNodeMatcher {
             return BluetoothSettingsNodeMatch.NotFound
         }
 
-        val nameMatches = candidates.filter { candidate ->
+        val exactNameMatches = candidates.filter { candidate ->
             candidate.texts.any { text ->
-                val normalizedText = normalizeText(text)
-                normalizedText == normalizedName || normalizedText.contains(normalizedName)
+                normalizeText(text) == normalizedName
+            }
+        }
+        resolvePreferredMatch(exactNameMatches)?.let { return it }
+        if (exactNameMatches.isNotEmpty()) {
+            return BluetoothSettingsNodeMatch.Ambiguous
+        }
+
+        val partialNameMatches = candidates.filter { candidate ->
+            candidate.texts.any { text ->
+                normalizeText(text).contains(normalizedName)
             }
         }
 
-        return resolvePreferredMatch(nameMatches)
-            ?: if (nameMatches.isEmpty()) {
+        return resolvePreferredMatch(partialNameMatches)
+            ?: if (partialNameMatches.isEmpty()) {
                 BluetoothSettingsNodeMatch.NotFound
             } else {
                 BluetoothSettingsNodeMatch.Ambiguous

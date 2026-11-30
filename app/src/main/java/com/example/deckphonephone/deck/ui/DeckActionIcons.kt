@@ -180,6 +180,31 @@ internal fun BluetoothIcon(
 }
 
 @Composable
+internal fun LaunchAppIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    Canvas(modifier = modifier.size(16.dp)) {
+        val strokeWidth = 1.6.dp.toPx()
+        val cell = size.width * 0.34f
+        val gap = size.width * 0.14f
+        val start = (size.width - cell * 2f - gap) / 2f
+        val corner = CornerRadius(cell * 0.25f, cell * 0.25f)
+        for (row in 0..1) {
+            for (column in 0..1) {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(start + column * (cell + gap), start + row * (cell + gap)),
+                    size = Size(cell, cell),
+                    cornerRadius = corner,
+                    style = Stroke(width = strokeWidth),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun WirelessDebuggingIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
@@ -236,6 +261,7 @@ internal fun ActionCardTypeIcon(
         ActionCardType.Text -> CopyTextIcon(modifier = modifier, tint = tint)
         ActionCardType.Web -> WebIcon(modifier = modifier, tint = tint)
         ActionCardType.Bluetooth -> BluetoothIcon(modifier = modifier, tint = tint)
+        ActionCardType.LaunchApp -> LaunchAppIcon(modifier = modifier, tint = tint)
         ActionCardType.WirelessDebugging -> WirelessDebuggingIcon(modifier = modifier, tint = tint)
     }
 }
@@ -251,6 +277,7 @@ internal fun ActionCardTypeIcon(
         is ActionCardOperation.CopyText -> ActionCardType.Text
         is ActionCardOperation.OpenUrl -> ActionCardType.Web
         is ActionCardOperation.BluetoothDevice -> ActionCardType.Bluetooth
+        is ActionCardOperation.LaunchApp -> ActionCardType.LaunchApp
         is ActionCardOperation.WirelessDebugging -> ActionCardType.WirelessDebugging
     }
     ActionCardTypeIcon(type = type, modifier = modifier, tint = tint)

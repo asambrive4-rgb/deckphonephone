@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CategoryEntity::class,
         ActionCardEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class DeckDatabase : RoomDatabase() {
@@ -34,6 +34,7 @@ abstract class DeckDatabase : RoomDatabase() {
                     MIGRATION_3_4,
                     MIGRATION_4_5,
                     MIGRATION_5_6,
+                    MIGRATION_6_7,
                 ).build().also { instance = it }
             }
         }
@@ -169,6 +170,13 @@ abstract class DeckDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE action_cards ADD COLUMN order_index INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE categories SET order_index = id")
                 db.execSQL("UPDATE action_cards SET order_index = id")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE action_cards ADD COLUMN app_package_name TEXT")
+                db.execSQL("ALTER TABLE action_cards ADD COLUMN app_label TEXT")
             }
         }
     }

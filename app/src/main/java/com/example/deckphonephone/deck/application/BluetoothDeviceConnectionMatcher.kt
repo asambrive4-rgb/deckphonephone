@@ -2,6 +2,7 @@ package com.example.deckphonephone.deck.application
 
 import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.ActionCardOperation
+import java.util.Locale
 
 object BluetoothDeviceConnectionMatcher {
     fun connectedActionCardIds(
@@ -20,7 +21,9 @@ object BluetoothDeviceConnectionMatcher {
         if (!isEnabled) return false
 
         return connectedBluetoothDevices.any { connectedDevice ->
-            connectedDevice.address.equals(bluetoothDevice.deviceAddress, ignoreCase = true) ||
+            (connectedDevice.address.isNotBlank() &&
+                bluetoothDevice.deviceAddress.isNotBlank() &&
+                connectedDevice.address.equals(bluetoothDevice.deviceAddress, ignoreCase = true)) ||
                 connectedDevice.hasMatchingName(bluetoothDevice.deviceName)
         }
     }
@@ -40,7 +43,7 @@ object BluetoothDeviceConnectionMatcher {
     }
 
     private fun String.toBluetoothNameKey(): String {
-        return lowercase()
+        return lowercase(Locale.ROOT)
             .replace("galaxy", "")
             .replace("samsung", "")
             .replace("le-", "")

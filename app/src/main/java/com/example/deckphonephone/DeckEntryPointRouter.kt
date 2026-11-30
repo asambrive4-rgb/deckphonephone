@@ -9,8 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.deckphonephone.deck.application.DeckSettingsExit
@@ -28,18 +27,33 @@ import com.example.deckphonephone.ui.theme.systemBarSurfaceColor
 
 class DeckEntryPointRouter : ComponentActivity() {
     private val appContainer by lazy {
-        DeckAppContainer(applicationContext)
+        DeckAppContainer.getInstance(applicationContext)
     }
     private val overlayPermissionGateway by lazy {
         AndroidOverlayPermissionGateway(this)
     }
     private var currentSurface: DeckSurface? = null
     private var isWaitingForOverlayPermissionResult = false
+    private var isLaunchingExternalSettings = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         disableTransitionAnimation()
         super.onCreate(savedInstanceState)
-        handleEntryPoint(intent)
+        isWaitingForOverlayPermissionResult = savedInstanceState
+            ?.getBoolean(STATE_WAITING_OVERLAY_PERMISSION, false) ?: false
+        isLaunchingExternalSettings = savedInstanceState
+            ?.getBoolean(STATE_LAUNCHING_EXTERNAL_SETTINGS, false) ?: false
+        if (isWaitingForOverlayPermissionResult) {
+            showOverlayPermissionScreen()
+        } else {
+            handleEntryPoint(intent)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_WAITING_OVERLAY_PERMISSION, isWaitingForOverlayPermissionResult)
+        outState.putBoolean(STATE_LAUNCHING_EXTERNAL_SETTINGS, isLaunchingExternalSettings)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -50,6 +64,7 @@ class DeckEntryPointRouter : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        isLaunchingExternalSettings = false
         if (!isWaitingForOverlayPermissionResult) return
 
         isWaitingForOverlayPermissionResult = false
@@ -82,9 +97,10 @@ class DeckEntryPointRouter : ComponentActivity() {
         isWaitingForOverlayPermissionResult = false
         currentSurface = DeckSurface.Settings
         setContent {
-            enableEdgeToEdgeForTheme(
-                surfaceColor = systemBarSurfaceColor().toArgb(),
-            )
+            val surfaceColor = systemBarSurfaceColor().toArgb()
+            SideEffect {
+                enableEdgeToEdgeForTheme(surfaceColor = surfaceColor)
+            }
             DeckphonephoneTheme {
                 val viewModel = viewModel<DeckSettingViewModel>(
                     factory = DeckSettingViewModel.Factory(appContainer.useCases),
@@ -92,6 +108,7 @@ class DeckEntryPointRouter : ComponentActivity() {
                 DeckSettingRoute(
                     viewModel = viewModel,
                     onExit = ::exitSettingScreen,
+                    onBeforeOpenExternalSettings = { isLaunchingExternalSettings = true },
                 )
             }
         }
@@ -125,9 +142,10 @@ class DeckEntryPointRouter : ComponentActivity() {
     private fun showOverlayPermissionScreen() {
         currentSurface = null
         setContent {
-            enableEdgeToEdgeForTheme(
-                surfaceColor = systemBarSurfaceColor().toArgb(),
-            )
+            val surfaceColor = systemBarSurfaceColor().toArgb()
+            SideEffect {
+                enableEdgeToEdgeForTheme(surfaceColor = surfaceColor)
+            }
             DeckphonephoneTheme {
                 DeckOverlayPermissionScreen(
                     onOpenPermissionSettings = ::openOverlayPermissionSettings,
@@ -152,15 +170,13 @@ class DeckEntryPointRouter : ComponentActivity() {
         surfaceColor: Int,
     ) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(
-                lightScrim = surfaceColor,
+            statusBarStyle = SystemBarStyle.light(
+                scrim = surfaceColor,
                 darkScrim = surfaceColor,
-                detectDarkMode = { false },
             ),
-            navigationBarStyle = SystemBarStyle.auto(
-                lightScrim = surfaceColor,
+            navigationBarStyle = SystemBarStyle.light(
+                scrim = surfaceColor,
                 darkScrim = surfaceColor,
-                detectDarkMode = { false },
             ),
         )
     }
@@ -181,7 +197,9 @@ class DeckEntryPointRouter : ComponentActivity() {
     }
 
     private fun shouldCloseSettingsAfterStop(): Boolean {
-        if (isFinishing || currentSurface != DeckSurface.Settings) return false
+        if (isFinishing || currentSurface != DeckSurface.Settings || isLaunchingExternalSettings) {
+            return false
+        }
         val exit = if (isChangingConfigurations) {
             DeckSettingsExit.ConfigurationChanging
         } else {
@@ -200,6 +218,8 @@ class DeckEntryPointRouter : ComponentActivity() {
 
     companion object {
         private const val ACTION_OPEN_SETTING = "com.example.deckphonephone.action.OPEN_SETTING"
+        private const val STATE_WAITING_OVERLAY_PERMISSION = "state_waiting_overlay_permission"
+        private const val STATE_LAUNCHING_EXTERNAL_SETTINGS = "state_launching_external_settings"
 
         fun createSettingIntent(context: Context): Intent {
             return Intent(context, DeckEntryPointRouter::class.java).apply {
@@ -207,10 +227,4 @@ class DeckEntryPointRouter : ComponentActivity() {
             }
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun DeckPreview() {
-    DeckphonephoneTheme {}
 }

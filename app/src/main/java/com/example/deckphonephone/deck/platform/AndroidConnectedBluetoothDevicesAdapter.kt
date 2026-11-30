@@ -2,8 +2,12 @@ package com.example.deckphonephone.deck.platform
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothA2dp
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothHearingAid
+import android.bluetooth.BluetoothLeAudio
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.BroadcastReceiver
@@ -15,10 +19,14 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.ConnectedBluetoothDevicesPort
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 class AndroidConnectedBluetoothDevicesAdapter(
     private val context: Context,
@@ -33,50 +41,125 @@ class AndroidConnectedBluetoothDevicesAdapter(
             }
 
             val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+            val stateLock = Any()
+            val isClosed = AtomicBoolean(false)
             val connectedByProfile = mutableMapOf<Int, List<ConnectedBluetoothDevice>>()
             val profileProxies = mutableMapOf<Int, BluetoothProfile>()
 
             fun emitConnectedDevices() {
-                trySend(
+                val snapshot = synchronized(stateLock) {
                     connectedByProfile.values
                         .flatten()
-                        .distinctBy { it.address.uppercase() },
-                )
-            }
-
-            fun refreshProfile(profile: Int) {
-                val proxy = profileProxies[profile]
-                connectedByProfile[profile] = connectedDevicesForProfile(
-                    adapter = adapter,
-                    profileProxy = proxy,
-                )
-                emitConnectedDevices()
-            }
-
-            val listener = object : BluetoothProfile.ServiceListener {
-                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    profileProxies[profile] = proxy
-                    refreshProfile(profile)
+                        .distinctBy { it.address.uppercase(Locale.ROOT) }
                 }
+                trySend(snapshot)
+            }
 
-                override fun onServiceDisconnected(profile: Int) {
-                    profileProxies.remove(profile)
-                    connectedByProfile.remove(profile)
+            fun refreshProfileAsync(profile: Int) {
+                launch(Dispatchers.IO) {
+                    if (isClosed.get()) return@launch
+                    val proxy = synchronized(stateLock) { profileProxies[profile] }
+                    val devices = connectedDevicesForProfile(
+                        adapter = adapter,
+                        profileProxy = proxy,
+                    )
+                    if (isClosed.get()) return@launch
+                    synchronized(stateLock) {
+                        if (profileProxies[profile] === proxy) {
+                            connectedByProfile[profile] = devices
+                        }
+                    }
                     emitConnectedDevices()
                 }
             }
 
-            connectedProfiles().forEach { profile ->
-                adapter?.getProfileProxy(context, listener, profile)
+            fun refreshAllProfilesAsync() {
+                val profiles = synchronized(stateLock) { profileProxies.keys.toList() }
+                profiles.forEach(::refreshProfileAsync)
             }
+
+            val listener = object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                    if (isClosed.get()) {
+                        runCatching { adapter?.closeProfileProxy(profile, proxy) }
+                        return
+                    }
+                    val previousProxy = synchronized(stateLock) {
+                        if (isClosed.get()) {
+                            null
+                        } else {
+                            profileProxies.put(profile, proxy)
+                        }
+                    }
+                    if (isClosed.get()) {
+                        runCatching { adapter?.closeProfileProxy(profile, proxy) }
+                        return
+                    }
+                    if (previousProxy != null && previousProxy !== proxy) {
+                        runCatching { adapter?.closeProfileProxy(profile, previousProxy) }
+                    }
+                    refreshProfileAsync(profile)
+                }
+
+                override fun onServiceDisconnected(profile: Int) {
+                    synchronized(stateLock) {
+                        profileProxies.remove(profile)
+                        connectedByProfile.remove(profile)
+                    }
+                    emitConnectedDevices()
+                }
+            }
+
+            fun bindProfileProxies() {
+                connectedProfiles().forEach { profile ->
+                    val alreadyBound = synchronized(stateLock) { profileProxies.containsKey(profile) }
+                    if (!alreadyBound) {
+                        runCatching { adapter?.getProfileProxy(context, listener, profile) }
+                    }
+                }
+            }
+
+            bindProfileProxies()
 
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     when (intent.action) {
+                        BluetoothAdapter.ACTION_STATE_CHANGED -> {
+                            val state = intent.getIntExtra(
+                                BluetoothAdapter.EXTRA_STATE,
+                                BluetoothAdapter.ERROR,
+                            )
+                            when (state) {
+                                BluetoothAdapter.STATE_OFF,
+                                BluetoothAdapter.STATE_TURNING_OFF -> {
+                                    synchronized(stateLock) {
+                                        connectedByProfile.clear()
+                                    }
+                                    emitConnectedDevices()
+                                }
+
+                                BluetoothAdapter.STATE_ON -> {
+                                    bindProfileProxies()
+                                    refreshAllProfilesAsync()
+                                }
+                            }
+                        }
+
                         BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED,
+                        BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED,
+                        BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED,
+                        BluetoothHearingAid.ACTION_CONNECTION_STATE_CHANGED,
                         BluetoothDevice.ACTION_ACL_CONNECTED,
                         BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
-                            profileProxies.keys.forEach(::refreshProfile)
+                            refreshAllProfilesAsync()
+                        }
+
+                        else -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                intent.action == BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED
+                            ) {
+                                refreshAllProfilesAsync()
+                            }
                         }
                     }
                 }
@@ -86,9 +169,16 @@ class AndroidConnectedBluetoothDevicesAdapter(
             emitConnectedDevices()
 
             awaitClose {
+                isClosed.set(true)
                 runCatching { context.unregisterReceiver(receiver) }
-                profileProxies.forEach { (profile, proxy) ->
-                    adapter?.closeProfileProxy(profile, proxy)
+                val proxiesToClose = synchronized(stateLock) {
+                    val copy = profileProxies.toMap()
+                    profileProxies.clear()
+                    connectedByProfile.clear()
+                    copy
+                }
+                proxiesToClose.forEach { (profile, proxy) ->
+                    runCatching { adapter?.closeProfileProxy(profile, proxy) }
                 }
             }
         }.distinctUntilChanged()
@@ -99,24 +189,32 @@ class AndroidConnectedBluetoothDevicesAdapter(
         adapter: BluetoothAdapter?,
         profileProxy: BluetoothProfile?,
     ): List<ConnectedBluetoothDevice> {
-        if (profileProxy == null) return emptyList()
+        if (profileProxy == null || !hasBluetoothConnectPermission()) return emptyList()
 
-        val profileConnectedDevices = profileProxy.connectedDevices.orEmpty()
-        val bondedConnectedDevices = adapter?.bondedDevices.orEmpty()
-            .filter { device ->
-                profileProxy.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED
-            }
+        return runCatching {
+            val profileConnectedDevices = profileProxy.connectedDevices.orEmpty()
+            val knownAddresses = profileConnectedDevices
+                .mapNotNull { it.address?.uppercase(Locale.ROOT) }
+                .toSet()
+            val bondedConnectedDevices = adapter?.bondedDevices.orEmpty()
+                .filter { device ->
+                    val address = device.address?.uppercase(Locale.ROOT)
+                    address != null &&
+                        address !in knownAddresses &&
+                        profileProxy.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED
+                }
 
-        return (profileConnectedDevices + bondedConnectedDevices)
-            .mapNotNull { device -> device.toConnectedBluetoothDevice() }
-            .distinctBy { it.address.uppercase() }
+            (profileConnectedDevices + bondedConnectedDevices)
+                .mapNotNull { device -> device.toConnectedBluetoothDevice() }
+                .distinctBy { it.address.uppercase(Locale.ROOT) }
+        }.getOrDefault(emptyList())
     }
 
     @SuppressLint("MissingPermission")
     private fun BluetoothDevice.toConnectedBluetoothDevice(): ConnectedBluetoothDevice? {
-        val address = address?.uppercase() ?: return null
+        val address = address?.uppercase(Locale.ROOT) ?: return null
         return ConnectedBluetoothDevice(
-            name = name.orEmpty(),
+            name = runCatching { name.orEmpty() }.getOrDefault(""),
             address = address,
         )
     }
@@ -125,9 +223,7 @@ class AndroidConnectedBluetoothDevicesAdapter(
         return buildList {
             add(BluetoothProfile.A2DP)
             add(BluetoothProfile.HEADSET)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                add(BluetoothProfile.HEARING_AID)
-            }
+            add(BluetoothProfile.HEARING_AID)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 add(BluetoothProfile.LE_AUDIO)
             }
@@ -144,16 +240,23 @@ class AndroidConnectedBluetoothDevicesAdapter(
 
     private fun registerConnectionReceiver(receiver: BroadcastReceiver) {
         val filter = IntentFilter().apply {
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothHeadset.ACTION_CONNECTION_STATE_CHANGED)
+            addAction(BluetoothHearingAid.ACTION_CONNECTION_STATE_CHANGED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                addAction(BluetoothLeAudio.ACTION_LE_AUDIO_CONNECTION_STATE_CHANGED)
+            }
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            context.registerReceiver(receiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 }

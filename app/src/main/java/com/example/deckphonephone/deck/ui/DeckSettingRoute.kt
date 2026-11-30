@@ -3,21 +3,21 @@ package com.example.deckphonephone.deck.ui
 
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.deckphonephone.deck.platform.AndroidNotificationAccessGateway
 import com.example.deckphonephone.deck.platform.rememberBluetoothConnectPermissionRequester
 import kotlinx.coroutines.launch
@@ -27,12 +27,13 @@ fun DeckSettingRoute(
     viewModel: DeckSettingViewModel,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    onBeforeOpenExternalSettings: () -> Unit = {},
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
+    val latestBeforeOpenExternalSettings by rememberUpdatedState(onBeforeOpenExternalSettings)
     val notificationAccessGateway = remember(context) {
         AndroidNotificationAccessGateway(context)
     }
@@ -44,16 +45,9 @@ fun DeckSettingRoute(
         onPermissionDenied = viewModel::bluetoothPermissionDenied,
     )
 
-    DisposableEffect(lifecycleOwner, notificationAccessGateway) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                isNotificationAccessGranted = notificationAccessGateway.isNotificationAccessGranted()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+    LifecycleResumeEffect(notificationAccessGateway) {
+        isNotificationAccessGranted = notificationAccessGateway.isNotificationAccessGranted()
+        onPauseOrDispose {}
     }
 
     LaunchedEffect(
@@ -84,21 +78,35 @@ fun DeckSettingRoute(
         }
     }
 
-    if (uiState.isCategoriesLoading) return
+    if (uiState.isCategoriesLoading) {
+        Surface(
+            color = DeckUiColors.categoryScreenBackground,
+            modifier = modifier.fillMaxSize(),
+        ) {}
+        return
+    }
 
-    val openNotificationAccessSettings: () -> Unit = {
-        val opened = runCatching {
-            context.startActivity(notificationAccessGateway.createPermissionSettingsIntent())
-        }.recoverCatching { throwable ->
-            if (throwable is ActivityNotFoundException || throwable is SecurityException) {
-                context.startActivity(notificationAccessGateway.createFallbackSettingsIntent())
-            } else {
-                throw throwable
-            }
-        }.isSuccess
-        if (!opened) {
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar("알림 접근 설정 화면을 열지 못했습니다.")
+    val openNotificationAccessSettings = remember(
+        context,
+        notificationAccessGateway,
+        coroutineScope,
+        snackbarHostState,
+    ) {
+        {
+            latestBeforeOpenExternalSettings()
+            val opened = runCatching {
+                context.startActivity(notificationAccessGateway.createPermissionSettingsIntent())
+            }.recoverCatching { throwable ->
+                if (throwable is ActivityNotFoundException || throwable is SecurityException) {
+                    context.startActivity(notificationAccessGateway.createFallbackSettingsIntent())
+                } else {
+                    throw throwable
+                }
+            }.isSuccess
+            if (!opened) {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("알림 접근 설정 화면을 열지 못했습니다.")
+                }
             }
         }
     }
@@ -120,6 +128,7 @@ fun DeckSettingRoute(
         onActionCardPayloadChanged = viewModel::onActionCardPayloadChanged,
         onActionCardTypeChanged = viewModel::onActionCardTypeChanged,
         onBluetoothDeviceSelected = viewModel::onBluetoothDeviceSelected,
+        onInstalledAppSelected = viewModel::onInstalledAppSelected,
         onCreateActionCardRequested = viewModel::requestCreateActionCard,
         onDismissCreateActionCard = viewModel::dismissCreateActionCard,
         onOpenAppSettings = viewModel::requestAppSettings,
@@ -139,6 +148,7 @@ fun DeckSettingRoute(
         onEditingActionCardPayloadChanged = viewModel::onEditingActionCardPayloadChanged,
         onEditingActionCardTypeChanged = viewModel::onEditingActionCardTypeChanged,
         onEditingBluetoothDeviceSelected = viewModel::onEditingBluetoothDeviceSelected,
+        onEditingInstalledAppSelected = viewModel::onEditingInstalledAppSelected,
         onEditingActionCardEnabledChanged = viewModel::onEditingActionCardEnabledChanged,
         onSaveActionCardEdit = viewModel::saveActionCardEdit,
         onDismissActionCardEdit = viewModel::dismissActionCardEdit,

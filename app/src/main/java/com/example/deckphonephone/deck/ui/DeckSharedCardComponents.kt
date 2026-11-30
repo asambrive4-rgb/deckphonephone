@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -31,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,10 +41,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,7 +62,7 @@ internal fun DeckCardSurface(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.97f else 1f,
         label = "deck-card-press-scale",
     )
@@ -71,9 +72,10 @@ internal fun DeckCardSurface(
     } else {
         baseContainerColor
     }
-    val glowProgress = if (breathingGlow && enabled) {
+    val isGlowVisible = breathingGlow && enabled
+    val glowProgressState: State<Float>? = if (isGlowVisible) {
         val infiniteTransition = rememberInfiniteTransition(label = "deck-card-breathing-glow")
-        val animatedProgress by infiniteTransition.animateFloat(
+        infiniteTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -85,11 +87,9 @@ internal fun DeckCardSurface(
             ),
             label = "deck-card-breathing-glow-progress",
         )
-        animatedProgress
     } else {
-        0f
+        null
     }
-    val isGlowVisible = breathingGlow && enabled
     val glowColor = DeckUiColors.cardGlow
     val cardBorder = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder)
 
@@ -97,17 +97,17 @@ internal fun DeckCardSurface(
         modifier = modifier
             .heightIn(min = 72.dp)
             .graphicsLayer {
+                val scale = scaleState.value
                 scaleX = scale
                 scaleY = scale
             }
             .drawBehind {
-                if (isGlowVisible) {
-                    drawBreathingGlow(
-                        color = glowColor,
-                        progress = glowProgress,
-                        cornerRadiusPx = DeckUiColors.cardCornerRadius.toPx(),
-                    )
-                }
+                val progress = glowProgressState?.value ?: return@drawBehind
+                drawBreathingGlow(
+                    color = glowColor,
+                    progress = progress,
+                    cornerRadiusPx = DeckUiColors.cardCornerRadius.toPx(),
+                )
             }
             .alpha(if (enabled) 1f else 0.5f),
     ) {
@@ -132,13 +132,12 @@ internal fun DeckCardSurface(
                 modifier = Modifier
                     .fillMaxSize()
                     .drawBehind {
-                        if (isGlowVisible) {
-                            drawInnerBreathingGlow(
-                                color = glowColor,
-                                progress = glowProgress,
-                                cornerRadiusPx = DeckUiColors.cardCornerRadius.toPx(),
-                            )
-                        }
+                        val progress = glowProgressState?.value ?: return@drawBehind
+                        drawInnerBreathingGlow(
+                            color = glowColor,
+                            progress = progress,
+                            cornerRadiusPx = DeckUiColors.cardCornerRadius.toPx(),
+                        )
                     },
             ) {
                 content()
@@ -147,24 +146,32 @@ internal fun DeckCardSurface(
     }
 }
 
+private val GLOW_LAYERS = listOf(
+    GlowLayer(spread = 13.dp, alpha = 0.015f),
+    GlowLayer(spread = 10.5.dp, alpha = 0.035f),
+    GlowLayer(spread = 8.dp, alpha = 0.065f),
+    GlowLayer(spread = 6.dp, alpha = 0.110f),
+    GlowLayer(spread = 4.dp, alpha = 0.170f),
+    GlowLayer(spread = 2.5.dp, alpha = 0.250f),
+    GlowLayer(spread = 1.dp, alpha = 0.350f),
+)
+
+private val INNER_GLOW_LAYERS = listOf(
+    InnerGlowLayer(inset = 0.dp, width = 3.5.dp, alpha = 0.16f),
+    InnerGlowLayer(inset = 2.dp, width = 2.5.dp, alpha = 0.09f),
+    InnerGlowLayer(inset = 4.dp, width = 1.5.dp, alpha = 0.04f),
+)
+
 private fun DrawScope.drawBreathingGlow(
     color: Color,
     progress: Float,
     cornerRadiusPx: Float,
 ) {
-    val glowLayers = listOf(
-        GlowLayer(spread = 13.dp, alpha = 0.015f),
-        GlowLayer(spread = 10.5.dp, alpha = 0.035f),
-        GlowLayer(spread = 8.dp, alpha = 0.065f),
-        GlowLayer(spread = 6.dp, alpha = 0.110f),
-        GlowLayer(spread = 4.dp, alpha = 0.170f),
-        GlowLayer(spread = 2.5.dp, alpha = 0.250f),
-        GlowLayer(spread = 1.dp, alpha = 0.350f),
-    )
     val breathAlpha = 0.65f + 0.35f * progress
     val breathSpread = 1.5.dp.toPx() * progress
 
-    glowLayers.forEach { layer ->
+    for (index in GLOW_LAYERS.indices) {
+        val layer = GLOW_LAYERS[index]
         val spread = layer.spread.toPx() + breathSpread
         drawRoundRect(
             color = color.copy(alpha = layer.alpha * breathAlpha),
@@ -186,15 +193,11 @@ private fun DrawScope.drawInnerBreathingGlow(
     progress: Float,
     cornerRadiusPx: Float,
 ) {
-    val innerLayers = listOf(
-        InnerGlowLayer(inset = 0.dp, width = 3.5.dp, alpha = 0.16f),
-        InnerGlowLayer(inset = 2.dp, width = 2.5.dp, alpha = 0.09f),
-        InnerGlowLayer(inset = 4.dp, width = 1.5.dp, alpha = 0.04f),
-    )
     val breathAlpha = 0.60f + 0.40f * progress
     val breathWidth = 1.dp.toPx() * progress
 
-    innerLayers.forEach { layer ->
+    for (index in INNER_GLOW_LAYERS.indices) {
+        val layer = INNER_GLOW_LAYERS[index]
         val inset = layer.inset.toPx()
         val strokeWidth = layer.width.toPx() + breathWidth
         val rectOffset = inset + strokeWidth / 2f
@@ -285,7 +288,7 @@ private fun DeckCardLabelRow(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = labelColor,
-                maxLines = 1,
+                maxLines = labelMaxLines,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -298,6 +301,7 @@ private fun DeckCardLabelRow(
                 shape = RoundedCornerShape(999.dp),
                 color = DeckUiColors.connectedBadgeContainer,
                 border = BorderStroke(1.5.dp, DeckUiColors.cardBorder),
+                modifier = Modifier.semantics { contentDescription = badgeText },
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -322,7 +326,7 @@ internal fun DeckEmptyCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = tween(durationMillis = 80),
         label = "deck-empty-card-press-scale",
@@ -338,6 +342,7 @@ internal fun DeckEmptyCard(
             .fillMaxWidth()
             .height(height)
             .graphicsLayer {
+                val scale = scaleState.value
                 scaleX = scale
                 scaleY = scale
             },
@@ -361,6 +366,7 @@ internal fun ActionCardOperation.deckLabel(): String {
         is ActionCardOperation.CopyText -> "문구"
         is ActionCardOperation.OpenUrl -> "웹사이트"
         is ActionCardOperation.BluetoothDevice -> "블루투스"
+        is ActionCardOperation.LaunchApp -> "앱 실행"
         is ActionCardOperation.WirelessDebugging -> "무선 디버깅"
     }
 }

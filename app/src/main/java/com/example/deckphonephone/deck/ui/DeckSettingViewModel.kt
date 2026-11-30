@@ -5,12 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.deckphonephone.deck.application.ActionCardConnectionMatcher
-import com.example.deckphonephone.deck.application.BluetoothDeviceConnectionMatcher
 import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.DeckError
 import com.example.deckphonephone.deck.application.DeckResult
 import com.example.deckphonephone.deck.application.DeckUseCases
 import com.example.deckphonephone.deck.application.OverlayHandPreference
+import com.example.deckphonephone.deck.application.InstalledApp
+import com.example.deckphonephone.deck.application.InstalledAppsResult
 import com.example.deckphonephone.deck.application.PairedBluetoothDevice
 import com.example.deckphonephone.deck.application.PairedBluetoothDevicesResult
 import com.example.deckphonephone.deck.domain.ActionCard
@@ -31,6 +32,8 @@ class DeckSettingViewModel(
     val uiState = _uiState.asStateFlow()
 
     private var cardsJob: Job? = null
+    private var bluetoothLoadJob: Job? = null
+    private var installedAppsLoadJob: Job? = null
     private var connectedBluetoothDevices: List<ConnectedBluetoothDevice> = emptyList()
     private var isWirelessDebuggingEnabled: Boolean = false
 
@@ -245,6 +248,7 @@ class DeckSettingViewModel(
                 actionCardTitleInput = "",
                 actionCardPayloadInput = "",
                 selectedBluetoothDevice = null,
+                selectedInstalledApp = null,
                 isCreatingActionCard = false,
             )
         }
@@ -279,6 +283,7 @@ class DeckSettingViewModel(
                 actionCardTitleInput = "",
                 actionCardPayloadInput = "",
                 selectedBluetoothDevice = null,
+                selectedInstalledApp = null,
                 isCreatingActionCard = false,
             )
         }
@@ -307,13 +312,19 @@ class DeckSettingViewModel(
                 } else {
                     null
                 },
+                selectedInstalledApp = if (type == ActionCardType.LaunchApp) {
+                    state.selectedInstalledApp
+                } else {
+                    null
+                },
             )
         }
     }
 
     fun loadPairedBluetoothDevices() {
         _uiState.update { it.copy(isBluetoothDevicesLoading = true, message = null) }
-        viewModelScope.launch(dispatcher) {
+        bluetoothLoadJob?.cancel()
+        bluetoothLoadJob = viewModelScope.launch(dispatcher) {
             when (val result = useCases.listPairedBluetoothDevices()) {
                 is PairedBluetoothDevicesResult.Success -> {
                     _uiState.update {
@@ -364,6 +375,50 @@ class DeckSettingViewModel(
         }
     }
 
+    fun loadInstalledApps() {
+        _uiState.update { it.copy(isInstalledAppsLoading = true, message = null) }
+        installedAppsLoadJob?.cancel()
+        installedAppsLoadJob = viewModelScope.launch(dispatcher) {
+            when (val result = useCases.listInstalledApps()) {
+                is InstalledAppsResult.Success -> {
+                    _uiState.update {
+                        it.copy(installedApps = result.apps, isInstalledAppsLoading = false)
+                    }
+                }
+
+                InstalledAppsResult.Failure -> {
+                    _uiState.update {
+                        it.copy(
+                            isInstalledAppsLoading = false,
+                            message = "설치된 앱 목록을 불러오지 못했습니다.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun onInstalledAppSelected(app: InstalledApp) {
+        _uiState.update { state ->
+            state.copy(
+                selectedInstalledApp = app,
+                actionCardTitleInput = if (state.actionCardTitleInput.isBlank()) app.label else state.actionCardTitleInput,
+            )
+        }
+    }
+
+    fun onEditingInstalledAppSelected(app: InstalledApp) {
+        _uiState.update { state ->
+            val editingActionCard = state.editingActionCard ?: return@update state
+            state.copy(
+                editingActionCard = editingActionCard.copy(
+                    selectedInstalledApp = app,
+                    title = if (editingActionCard.title.isBlank()) app.label else editingActionCard.title,
+                ),
+            )
+        }
+    }
+
     fun createActionCard() {
         val state = _uiState.value
         val categoryId = state.selectedCategoryId
@@ -388,6 +443,12 @@ class DeckSettingViewModel(
                     device = state.selectedBluetoothDevice,
                 )
 
+                ActionCardType.LaunchApp -> useCases.createLaunchAppActionCard(
+                    categoryId = categoryId,
+                    title = state.actionCardTitleInput,
+                    app = state.selectedInstalledApp,
+                )
+
                 ActionCardType.WirelessDebugging -> useCases.createWirelessDebuggingActionCard(
                     categoryId = categoryId,
                     title = state.actionCardTitleInput.ifBlank { "무선 디버깅" },
@@ -401,6 +462,7 @@ class DeckSettingViewModel(
                             actionCardTitleInput = "",
                             actionCardPayloadInput = "",
                             selectedBluetoothDevice = null,
+                            selectedInstalledApp = null,
                             isCreatingActionCard = false,
                             message = "액션 카드를 저장했습니다.",
                         )
@@ -450,6 +512,11 @@ class DeckSettingViewModel(
                     } else {
                         null
                     },
+                    selectedInstalledApp = if (type == ActionCardType.LaunchApp) {
+                        editingActionCard.selectedInstalledApp
+                    } else {
+                        null
+                    },
                 ),
             )
         }
@@ -468,7 +535,11 @@ class DeckSettingViewModel(
     fun saveActionCardEdit() {
         val state = _uiState.value
         val editState = state.editingActionCard ?: return
-        val card = state.actionCards.firstOrNull { it.id == editState.actionCardId }
+        val card = if (state.selectedCategoryId == null) {
+            state.rootActionCards.firstOrNull { it.id == editState.actionCardId }
+        } else {
+            state.actionCards.firstOrNull { it.id == editState.actionCardId }
+        } ?: (state.rootActionCards + state.actionCards).firstOrNull { it.id == editState.actionCardId }
         if (card == null) {
             showMissingTarget()
             return
@@ -493,6 +564,12 @@ class DeckSettingViewModel(
                     card = enabledCard,
                     title = editState.title,
                     device = editState.selectedBluetoothDevice,
+                )
+
+                ActionCardType.LaunchApp -> useCases.updateLaunchAppActionCard(
+                    card = enabledCard,
+                    title = editState.title,
+                    app = editState.selectedInstalledApp,
                 )
 
                 ActionCardType.WirelessDebugging -> useCases.updateWirelessDebuggingActionCard(
@@ -556,19 +633,17 @@ class DeckSettingViewModel(
                     }
                     useCases.deleteCategory(target.category.id)
                     _uiState.update {
+                        val isDeletingSelected = it.selectedCategoryId == target.category.id
+                        val nextConnectedIds = if (isDeletingSelected) {
+                            connectedActionCardIds(it.rootActionCards)
+                        } else {
+                            it.connectedActionCardIds
+                        }
                         it.copy(
-                            selectedCategoryId = if (it.selectedCategoryId == target.category.id) null else it.selectedCategoryId,
-                            actionCards = if (it.selectedCategoryId == target.category.id) emptyList() else it.actionCards,
-                            connectedActionCardIds = if (it.selectedCategoryId == target.category.id) {
-                                emptySet()
-                            } else {
-                                it.connectedActionCardIds
-                            },
-                            connectedBluetoothActionCardIds = if (it.selectedCategoryId == target.category.id) {
-                                emptySet()
-                            } else {
-                                it.connectedActionCardIds
-                            },
+                            selectedCategoryId = if (isDeletingSelected) null else it.selectedCategoryId,
+                            actionCards = if (isDeletingSelected) emptyList() else it.actionCards,
+                            connectedActionCardIds = nextConnectedIds,
+                            connectedBluetoothActionCardIds = nextConnectedIds,
                             deleteTarget = null,
                             message = "카테고리를 삭제했습니다.",
                         )
@@ -631,10 +706,6 @@ class DeckSettingViewModel(
             connectedBluetoothDevices = connectedBluetoothDevices,
             isWirelessDebuggingEnabled = isWirelessDebuggingEnabled,
         )
-    }
-
-    private fun connectedBluetoothActionCardIds(actionCards: List<ActionCard>): Set<Long> {
-        return connectedActionCardIds(actionCards)
     }
 
     private fun showMessage(message: String) {

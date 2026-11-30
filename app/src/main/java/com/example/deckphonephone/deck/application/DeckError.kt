@@ -9,4 +9,6 @@ sealed interface DeckError {
     data object CategoryNotSelected : DeckError
     data object BluetoothDeviceNotSelected : DeckError
     data object BluetoothDeviceAddressBlank : DeckError
+    data object InstalledAppNotSelected : DeckError
+    data object InstalledAppPackageBlank : DeckError
 }

@@ -4,6 +4,11 @@ package com.example.deckphonephone
 import android.content.Context
 import com.example.deckphonephone.deck.application.CreateBluetoothDeviceActionCardUseCase
 import com.example.deckphonephone.deck.application.CreateCategoryUseCase
+import com.example.deckphonephone.deck.application.CreateLaunchAppActionCardUseCase
+import com.example.deckphonephone.deck.application.ListInstalledAppsUseCase
+import com.example.deckphonephone.deck.application.UpdateLaunchAppActionCardUseCase
+import com.example.deckphonephone.deck.platform.AndroidInstalledAppsAdapter
+import com.example.deckphonephone.deck.platform.AndroidLaunchInstalledAppAdapter
 import com.example.deckphonephone.deck.application.CreateTextActionCardUseCase
 import com.example.deckphonephone.deck.application.CreateWebActionCardUseCase
 import com.example.deckphonephone.deck.application.CreateWirelessDebuggingActionCardUseCase
@@ -48,6 +53,8 @@ class DeckAppContainer(context: Context) {
     private val pairedBluetoothDevicesAdapter = AndroidPairedBluetoothDevicesAdapter(appContext)
     private val connectedBluetoothDevicesAdapter = AndroidConnectedBluetoothDevicesAdapter(appContext)
     private val bluetoothDeviceActionAdapter = AndroidBluetoothDeviceActionAdapter(appContext)
+    private val installedAppsAdapter = AndroidInstalledAppsAdapter(appContext)
+    private val launchInstalledAppAdapter = AndroidLaunchInstalledAppAdapter(appContext)
     private val wirelessDebuggingSettingsAdapter = AndroidWirelessDebuggingSettingsAdapter(appContext)
     private val wirelessDebuggingStatusAdapter = AndroidWirelessDebuggingStatusAdapter(appContext)
 
@@ -59,8 +66,10 @@ class DeckAppContainer(context: Context) {
         createTextActionCard = CreateTextActionCardUseCase(repository),
         createWebActionCard = CreateWebActionCardUseCase(repository),
         createBluetoothDeviceActionCard = CreateBluetoothDeviceActionCardUseCase(repository),
+        createLaunchAppActionCard = CreateLaunchAppActionCardUseCase(repository),
         createWirelessDebuggingActionCard = CreateWirelessDebuggingActionCardUseCase(repository),
         listPairedBluetoothDevices = ListPairedBluetoothDevicesUseCase(pairedBluetoothDevicesAdapter),
+        listInstalledApps = ListInstalledAppsUseCase(installedAppsAdapter),
         observeConnectedBluetoothDevices = ObserveConnectedBluetoothDevicesUseCase(
             connectedBluetoothDevicesAdapter,
         ),
@@ -72,6 +81,7 @@ class DeckAppContainer(context: Context) {
         updateTextActionCard = UpdateTextActionCardUseCase(repository),
         updateWebActionCard = UpdateWebActionCardUseCase(repository),
         updateBluetoothDeviceActionCard = UpdateBluetoothDeviceActionCardUseCase(repository),
+        updateLaunchAppActionCard = UpdateLaunchAppActionCardUseCase(repository),
         updateWirelessDebuggingActionCard = UpdateWirelessDebuggingActionCardUseCase(repository),
         deleteActionCard = DeleteActionCardUseCase(repository),
         setActionCardEnabled = SetActionCardEnabledUseCase(repository),
@@ -79,6 +89,7 @@ class DeckAppContainer(context: Context) {
             openUrlPort = openUrlAdapter,
             copyTextPort = copyTextAdapter,
             bluetoothDeviceActionPort = bluetoothDeviceActionAdapter,
+            launchInstalledAppPort = launchInstalledAppAdapter,
             wirelessDebuggingSettingsPort = wirelessDebuggingSettingsAdapter,
         ),
         observeOverlayHandPreference = ObserveOverlayHandPreferenceUseCase(appPreferenceRepository),
@@ -86,4 +97,15 @@ class DeckAppContainer(context: Context) {
         reorderHomeItems = ReorderHomeItemsUseCase(repository),
         reorderActionCards = ReorderActionCardsUseCase(repository),
     )
+
+    companion object {
+        @Volatile
+        private var instance: DeckAppContainer? = null
+
+        fun getInstance(context: Context): DeckAppContainer {
+            return instance ?: synchronized(this) {
+                instance ?: DeckAppContainer(context.applicationContext).also { instance = it }
+            }
+        }
+    }
 }

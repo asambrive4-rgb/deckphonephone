@@ -20,12 +20,10 @@ class SharedPreferencesAppPreferenceRepository(
         preferences.getString(KEY_OVERLAY_HAND_PREFERENCE, null).toOverlayHandPreference(),
     )
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        when (key) {
-            KEY_OVERLAY_HAND_PREFERENCE -> {
-                _overlayHandPreference.value = preferences
-                    .getString(KEY_OVERLAY_HAND_PREFERENCE, null)
-                    .toOverlayHandPreference()
-            }
+        if (key == null || key == KEY_OVERLAY_HAND_PREFERENCE) {
+            _overlayHandPreference.value = preferences
+                .getString(KEY_OVERLAY_HAND_PREFERENCE, null)
+                .toOverlayHandPreference()
         }
     }
 

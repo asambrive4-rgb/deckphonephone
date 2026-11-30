@@ -1,7 +1,9 @@
 package com.example.deckphonephone.deck.data.local
 
+import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.ActionCardOperation
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DeckEntityMapperTest {
@@ -99,5 +101,52 @@ class DeckEntityMapperTest {
         )
 
         assertEquals(ActionCardOperation.WirelessDebugging, entity.toDomain().operation)
+    }
+
+    @Test
+    fun `unknown operation type returns null via toDomainOrNull`() {
+        val entity = ActionCardEntity(
+            id = 9,
+            categoryId = 1,
+            title = "Future",
+            description = "",
+            operationType = "future_unknown_type",
+            isEnabled = true,
+        )
+
+        assertNull(entity.toDomainOrNull())
+    }
+
+    @Test
+    fun `toUpdatedEntity preserves id orderIndex createdAt and clears previous payload columns`() {
+        val existing = ActionCardEntity(
+            id = 5L,
+            categoryId = 2L,
+            title = "Old",
+            description = "",
+            operationType = OPERATION_COPY_TEXT,
+            textValue = "old text",
+            isEnabled = true,
+            orderIndex = 7,
+            createdAt = 123456L,
+        )
+        val updatedCard = ActionCard(
+            id = 5L,
+            categoryId = 2L,
+            title = "New Web",
+            operation = ActionCardOperation.OpenUrl("https://example.com"),
+            isEnabled = false,
+            orderIndex = 0,
+        )
+
+        val updatedEntity = updatedCard.toUpdatedEntity(existing)
+
+        assertEquals(5L, updatedEntity.id)
+        assertEquals(7, updatedEntity.orderIndex)
+        assertEquals(123456L, updatedEntity.createdAt)
+        assertEquals(OPERATION_OPEN_URL, updatedEntity.operationType)
+        assertNull(updatedEntity.textValue)
+        assertEquals("https://example.com", updatedEntity.urlValue)
+        assertEquals(false, updatedEntity.isEnabled)
     }
 }

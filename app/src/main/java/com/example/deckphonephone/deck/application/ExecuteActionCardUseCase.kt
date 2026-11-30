@@ -7,6 +7,7 @@ class ExecuteActionCardUseCase(
     private val openUrlPort: OpenUrlPort,
     private val copyTextPort: CopyTextPort,
     private val bluetoothDeviceActionPort: BluetoothDeviceActionPort,
+    private val launchInstalledAppPort: LaunchInstalledAppPort,
     private val wirelessDebuggingSettingsPort: WirelessDebuggingSettingsPort,
 ) {
     suspend operator fun invoke(card: ActionCard): ExecuteActionCardResult {
@@ -18,6 +19,7 @@ class ExecuteActionCardUseCase(
             is ActionCardOperation.OpenUrl -> openUrl(operation.url)
             is ActionCardOperation.CopyText -> copyText(operation.text)
             is ActionCardOperation.BluetoothDevice -> startBluetoothDeviceAction(operation)
+            is ActionCardOperation.LaunchApp -> launchApp(operation)
             is ActionCardOperation.WirelessDebugging -> openWirelessDebuggingSettings()
         }
     }
@@ -77,6 +79,18 @@ class ExecuteActionCardUseCase(
             BluetoothDeviceActionResult.Failure -> {
                 ExecuteActionCardResult.BluetoothAutomationFailed
             }
+        }
+    }
+
+    private suspend fun launchApp(operation: ActionCardOperation.LaunchApp): ExecuteActionCardResult {
+        val appLabel = operation.appLabel.ifBlank { DEFAULT_APP_LABEL }
+        if (operation.packageName.isBlank()) {
+            return ExecuteActionCardResult.LaunchAppFailed(appLabel)
+        }
+
+        return when (launchInstalledAppPort.launchInstalledApp(operation.packageName)) {
+            LaunchInstalledAppResult.Success -> ExecuteActionCardResult.LaunchedApp(appLabel)
+            LaunchInstalledAppResult.Failure -> ExecuteActionCardResult.LaunchAppFailed(appLabel)
         }
     }
 

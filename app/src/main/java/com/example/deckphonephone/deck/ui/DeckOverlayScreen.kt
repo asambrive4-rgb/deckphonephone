@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,13 +35,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.DeckCategory
 
@@ -52,7 +53,7 @@ fun DeckOverlayScreen(
     onSettingsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.message) {
@@ -90,6 +91,9 @@ private fun DeckOverlayScreenContent(
     modifier: Modifier = Modifier,
 ) {
     val selectedCategory = uiState.categories.firstOrNull { it.id == uiState.selectedCategoryId }
+    val homeTiles = remember(uiState.categories, uiState.rootActionCards) {
+        uiState.homeTiles
+    }
     val isCategoryOpen = selectedCategory != null
     val overlayShape = RoundedCornerShape(DeckUiColors.cardCornerRadius)
     val targetOverlayColor = if (isCategoryOpen) {
@@ -134,6 +138,7 @@ private fun DeckOverlayScreenContent(
                     )
                     AnimatedContent(
                         targetState = selectedCategory,
+                        contentKey = { it?.id },
                         transitionSpec = {
                             fadeIn(animationSpec = tween(120)) togetherWith
                                 fadeOut(animationSpec = tween(90))
@@ -142,7 +147,7 @@ private fun DeckOverlayScreenContent(
                     ) { targetCategory ->
                         if (targetCategory == null) {
                             HomeOverlayGrid(
-                                tiles = uiState.homeTiles,
+                                tiles = homeTiles,
                                 connectedActionCardIds = uiState.connectedActionCardIds,
                                 onCategorySelected = onCategorySelected,
                                 onActionCardClicked = onActionCardClicked,
@@ -191,7 +196,12 @@ private fun OverlayHeader(
             enter = fadeIn(animationSpec = tween(120)) + expandHorizontally(),
             exit = fadeOut(animationSpec = tween(90)) + shrinkHorizontally(),
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(48.dp)
+                    .semantics { contentDescription = "뒤로 가기" },
+            ) {
                 BackArrowIcon(
                     tint = DeckUiColors.headerIcon,
                 )
@@ -214,12 +224,22 @@ private fun OverlayHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onClick = onSettingsClicked, modifier = Modifier.size(48.dp)) {
+        IconButton(
+            onClick = onSettingsClicked,
+            modifier = Modifier
+                .size(48.dp)
+                .semantics { contentDescription = "설정" },
+        ) {
             SettingsGearIcon(
                 tint = DeckUiColors.headerIcon,
             )
         }
-        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+        IconButton(
+            onClick = onClose,
+            modifier = Modifier
+                .size(48.dp)
+                .semantics { contentDescription = "닫기" },
+        ) {
             CloseIcon(
                 tint = DeckUiColors.headerIcon,
             )

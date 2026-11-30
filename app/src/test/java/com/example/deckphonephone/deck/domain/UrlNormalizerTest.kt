@@ -53,4 +53,28 @@ class UrlNormalizerTest {
 
         assertTrue(result is UrlNormalizationResult.Invalid)
     }
+
+    @Test
+    fun `rejects non-http scheme without slashes such as mailto`() {
+        val result = UrlNormalizer.normalize("mailto:user@example.com")
+
+        assertTrue(result is UrlNormalizationResult.Invalid)
+    }
+
+    @Test
+    fun `adds https when schemeless url contains protocol inside query`() {
+        val result = UrlNormalizer.normalize("example.com/redirect?url=https://foo.com")
+
+        assertEquals(
+            UrlNormalizationResult.Success("https://example.com/redirect?url=https://foo.com"),
+            result,
+        )
+    }
+
+    @Test
+    fun `adds https for schemeless localhost with port`() {
+        val result = UrlNormalizer.normalize("localhost:3000")
+
+        assertEquals(UrlNormalizationResult.Success("https://localhost:3000"), result)
+    }
 }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.deckphonephone.deck.application.InstalledApp
 import com.example.deckphonephone.deck.application.OverlayHandPreference
 import com.example.deckphonephone.deck.application.PairedBluetoothDevice
 import com.example.deckphonephone.deck.domain.ActionCard
@@ -57,6 +58,7 @@ fun DeckSettingScreen(
     onActionCardPayloadChanged: (String) -> Unit,
     onActionCardTypeChanged: (ActionCardType) -> Unit,
     onBluetoothDeviceSelected: (PairedBluetoothDevice) -> Unit,
+    onInstalledAppSelected: (InstalledApp) -> Unit,
     onCreateActionCardRequested: () -> Unit,
     onDismissCreateActionCard: () -> Unit,
     onOpenAppSettings: () -> Unit,
@@ -76,6 +78,7 @@ fun DeckSettingScreen(
     onEditingActionCardPayloadChanged: (String) -> Unit,
     onEditingActionCardTypeChanged: (ActionCardType) -> Unit,
     onEditingBluetoothDeviceSelected: (PairedBluetoothDevice) -> Unit,
+    onEditingInstalledAppSelected: (InstalledApp) -> Unit,
     onEditingActionCardEnabledChanged: (Boolean) -> Unit,
     onSaveActionCardEdit: () -> Unit,
     onDismissActionCardEdit: () -> Unit,
@@ -211,12 +214,16 @@ fun DeckSettingScreen(
             bluetoothDevices = uiState.pairedBluetoothDevices,
             selectedBluetoothDevice = uiState.selectedBluetoothDevice,
             isBluetoothDevicesLoading = uiState.isBluetoothDevicesLoading,
+            installedApps = uiState.installedApps,
+            selectedInstalledApp = uiState.selectedInstalledApp,
+            isInstalledAppsLoading = uiState.isInstalledAppsLoading,
             isNotificationAccessGranted = isNotificationAccessGranted,
             onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
             onActionCardTitleChanged = onActionCardTitleChanged,
             onActionCardPayloadChanged = onActionCardPayloadChanged,
             onActionCardTypeChanged = onActionCardTypeChanged,
             onBluetoothDeviceSelected = onBluetoothDeviceSelected,
+            onInstalledAppSelected = onInstalledAppSelected,
             onSelectCategoryStep = onCreateCategoryRequested,
             onSelectActionCardStep = onCreateActionCardRequested,
             onCreateCategory = onCreateCategory,
@@ -258,12 +265,15 @@ fun DeckSettingScreen(
             editState = editState,
             bluetoothDevices = uiState.pairedBluetoothDevices,
             isBluetoothDevicesLoading = uiState.isBluetoothDevicesLoading,
+            installedApps = uiState.installedApps,
+            isInstalledAppsLoading = uiState.isInstalledAppsLoading,
             isNotificationAccessGranted = isNotificationAccessGranted,
             onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
             onTitleChanged = onEditingActionCardTitleChanged,
             onPayloadChanged = onEditingActionCardPayloadChanged,
             onActionCardTypeChanged = onEditingActionCardTypeChanged,
             onBluetoothDeviceSelected = onEditingBluetoothDeviceSelected,
+            onInstalledAppSelected = onEditingInstalledAppSelected,
             onEnabledChanged = onEditingActionCardEnabledChanged,
             onSave = onSaveActionCardEdit,
             onDismiss = onDismissActionCardEdit,

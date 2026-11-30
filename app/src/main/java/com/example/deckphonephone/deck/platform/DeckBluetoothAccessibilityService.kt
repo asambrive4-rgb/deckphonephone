@@ -2,6 +2,7 @@ package com.example.deckphonephone.deck.platform
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Handler
@@ -15,6 +16,10 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
     private val pendingRequestListener: () -> Unit = {
         handler.post { processPendingRequest() }
         Unit
+    }
+    private val retryRunnable = Runnable {
+        isRetryScheduled = false
+        processPendingRequest()
     }
     private var isRetryScheduled = false
     private var isClickInProgress = false
@@ -31,19 +36,36 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (BluetoothSettingsAutomationCoordinator.current() == null) return
+        val eventPackage = event?.packageName?.toString()
+        if (eventPackage != null && !isBluetoothSettingsPackage(eventPackage)) return
         processPendingRequest()
     }
 
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() {
+        cancelScheduledRetry()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        cleanupRuntimeState()
+        return super.onUnbind(intent)
+    }
 
     override fun onDestroy() {
-        BluetoothSettingsAutomationCoordinator.clearPendingRequestListener(pendingRequestListener)
-        handler.removeCallbacksAndMessages(null)
+        cleanupRuntimeState()
         super.onDestroy()
+    }
+
+    private fun cleanupRuntimeState() {
+        BluetoothSettingsAutomationCoordinator.clearPendingRequestListener(pendingRequestListener)
+        cancelScheduledRetry()
+        isClickInProgress = false
+        handler.removeCallbacksAndMessages(null)
     }
 
     private fun processPendingRequest() {
         BluetoothSettingsAutomationCoordinator.expireIfNeeded()?.let { expiredRequest ->
+            cancelScheduledRetry()
             isClickInProgress = false
             showToast("${expiredRequest.deviceName}을 Bluetooth 설정에서 찾지 못했습니다.")
             return
@@ -54,7 +76,8 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
 
         val request = BluetoothSettingsAutomationCoordinator.current() ?: return
         val root = rootInActiveWindow
-        if (root == null) {
+        val rootPackage = root?.packageName?.toString()
+        if (root == null || !isBluetoothSettingsPackage(rootPackage)) {
             scheduleRetry()
             return
         }
@@ -67,6 +90,7 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
             )
         ) {
             is BluetoothSettingsNodeMatch.Found -> {
+                cancelScheduledRetry()
                 clickCandidate(
                     candidate = match.candidate.value,
                     stateBeforeClick = match.state,
@@ -74,6 +98,7 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
             }
 
             BluetoothSettingsNodeMatch.Ambiguous -> {
+                cancelScheduledRetry()
                 BluetoothSettingsAutomationCoordinator.finish()
                 showToast("같은 이름의 Bluetooth 기기가 있어 자동으로 선택하지 못했습니다.")
             }
@@ -82,6 +107,14 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
                 scheduleRetry()
             }
         }
+    }
+
+    private fun isBluetoothSettingsPackage(packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        if (packageName == applicationContext.packageName) return false
+        return packageName == "com.android.settings" ||
+            packageName == "com.samsung.android.settings" ||
+            packageName.contains("settings", ignoreCase = true)
     }
 
     private fun clickCandidate(
@@ -147,6 +180,7 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
     }
 
     private fun markClickedAndReturn(stateBeforeClick: BluetoothSettingsDeviceState) {
+        cancelScheduledRetry()
         BluetoothSettingsAutomationCoordinator.markClicked(stateBeforeClick)?.let {
             showToast("Bluetooth 기기를 실행했습니다.")
             performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -155,6 +189,7 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
     }
 
     private fun finishWithClickFailure() {
+        cancelScheduledRetry()
         BluetoothSettingsAutomationCoordinator.finish()
         showToast("기기를 자동으로 선택하지 못했습니다.")
     }
@@ -162,13 +197,13 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
     private fun scheduleRetry() {
         if (isRetryScheduled) return
         isRetryScheduled = true
-        handler.postDelayed(
-            {
-                isRetryScheduled = false
-                processPendingRequest()
-            },
-            RETRY_DELAY_MS,
-        )
+        handler.postDelayed(retryRunnable, RETRY_DELAY_MS)
+    }
+
+    private fun cancelScheduledRetry() {
+        if (!isRetryScheduled) return
+        isRetryScheduled = false
+        handler.removeCallbacks(retryRunnable)
     }
 
     private fun collectCandidates(
@@ -182,12 +217,12 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
             val key = clickableNode.candidateKey()
             if (!seenKeys.add(key)) return@visitNodes
 
-            val texts = collectTexts(clickableNode)
-            if (texts.isNotEmpty()) {
+            val metadata = collectNodeMetadata(clickableNode)
+            if (metadata.texts.isNotEmpty()) {
                 candidates += BluetoothSettingsRowCandidate(
                     value = clickableNode,
-                    texts = texts,
-                    isPrimaryClickTarget = hasDeviceTitle(clickableNode),
+                    texts = metadata.texts,
+                    isPrimaryClickTarget = metadata.hasDeviceTitle,
                 )
             }
         }
@@ -221,24 +256,23 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private fun hasDeviceTitle(root: AccessibilityNodeInfo): Boolean {
+    private fun collectNodeMetadata(root: AccessibilityNodeInfo): ClickableNodeMetadata {
+        val texts = mutableListOf<String>()
         var hasTitle = false
         visitNodes(root) { node ->
-            if (node.viewIdResourceName == DEVICE_TITLE_VIEW_ID) {
+            if (!hasTitle && node.viewIdResourceName == DEVICE_TITLE_VIEW_ID) {
                 hasTitle = true
             }
-        }
-        return hasTitle
-    }
-
-    private fun collectTexts(root: AccessibilityNodeInfo): List<String> {
-        val texts = mutableListOf<String>()
-        visitNodes(root) { node ->
             node.text?.toString()?.takeIf { it.isNotBlank() }?.let(texts::add)
             node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(texts::add)
         }
-        return texts
+        return ClickableNodeMetadata(texts = texts, hasDeviceTitle = hasTitle)
     }
+
+    private data class ClickableNodeMetadata(
+        val texts: List<String>,
+        val hasDeviceTitle: Boolean,
+    )
 
     private fun AccessibilityNodeInfo.candidateKey(): String {
         val bounds = Rect()

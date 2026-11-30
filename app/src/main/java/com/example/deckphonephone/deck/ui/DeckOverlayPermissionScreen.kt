@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +53,8 @@ fun DeckOverlayPermissionScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -124,20 +129,21 @@ private fun MiniOverlayGraphic(
 ) {
     Canvas(modifier = modifier.size(width = 28.dp, height = 22.dp)) {
         val stroke = 2.dp.toPx()
+        val halfStroke = stroke / 2f
         val corner = 3.dp.toPx()
         // 오버레이 윈도우 프레임
         drawRoundRect(
             color = tint,
-            topLeft = Offset(0f, 0f),
-            size = Size(size.width, size.height),
+            topLeft = Offset(halfStroke, halfStroke),
+            size = Size(size.width - stroke, size.height - stroke),
             cornerRadius = CornerRadius(corner, corner),
             style = Stroke(width = stroke),
         )
         // 상단 타이틀바 구분선
         drawLine(
             color = tint,
-            start = Offset(0f, size.height * 0.36f),
-            end = Offset(size.width, size.height * 0.36f),
+            start = Offset(halfStroke, size.height * 0.36f),
+            end = Offset(size.width - halfStroke, size.height * 0.36f),
             strokeWidth = stroke,
         )
         // 내부 버튼 도트

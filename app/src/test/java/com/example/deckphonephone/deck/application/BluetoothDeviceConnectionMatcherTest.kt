@@ -77,6 +77,23 @@ class BluetoothDeviceConnectionMatcherTest {
         assertEquals(emptySet<Long>(), ids)
     }
 
+    @Test
+    fun `blank bluetooth addresses do not falsely match`() {
+        val card = bluetoothCard(name = "A", address = "")
+
+        val ids = BluetoothDeviceConnectionMatcher.connectedActionCardIds(
+            actionCards = listOf(card),
+            connectedBluetoothDevices = listOf(
+                ConnectedBluetoothDevice(
+                    name = "B",
+                    address = "",
+                ),
+            ),
+        )
+
+        assertEquals(emptySet<Long>(), ids)
+    }
+
     private fun bluetoothCard(
         id: Long = 23L,
         name: String = "Buds3 Pro",

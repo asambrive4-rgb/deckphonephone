@@ -5,9 +5,11 @@ import com.example.deckphonephone.deck.domain.ActionCardOperation
 import com.example.deckphonephone.deck.domain.DeckCategory
 
 internal const val OPERATION_COPY_TEXT = "copy_text"
+// 레거시 DB 호환용(초기 버전에서 저장된 text_paste 타입을 copy_text로 읽음)
 private const val OPERATION_TEXT_PASTE = "text_paste"
 internal const val OPERATION_OPEN_URL = "open_url"
 internal const val OPERATION_BLUETOOTH_DEVICE = "bluetooth_device"
+internal const val OPERATION_LAUNCH_APP = "launch_app"
 internal const val OPERATION_WIRELESS_DEBUGGING = "wireless_debugging"
 
 fun CategoryEntity.toDomain() = DeckCategory(
@@ -18,12 +20,8 @@ fun CategoryEntity.toDomain() = DeckCategory(
     orderIndex = orderIndex,
 )
 
-fun ActionCardEntity.toDomain() = ActionCard(
-    id = id,
-    categoryId = categoryId,
-    title = title,
-    description = description,
-    operation = when (operationType) {
+fun ActionCardEntity.toDomainOrNull(): ActionCard? {
+    val operation = when (operationType) {
         OPERATION_COPY_TEXT,
         OPERATION_TEXT_PASTE -> ActionCardOperation.CopyText(textValue.orEmpty())
 
@@ -34,13 +32,29 @@ fun ActionCardEntity.toDomain() = ActionCard(
             deviceAddress = bluetoothDeviceAddress.orEmpty(),
         )
 
+        OPERATION_LAUNCH_APP -> ActionCardOperation.LaunchApp(
+            packageName = appPackageName.orEmpty(),
+            appLabel = appLabel.orEmpty(),
+        )
+
         OPERATION_WIRELESS_DEBUGGING -> ActionCardOperation.WirelessDebugging
 
-        else -> error("Unknown card operation type: $operationType")
-    },
-    isEnabled = isEnabled,
-    orderIndex = orderIndex,
-)
+        else -> return null
+    }
+    return ActionCard(
+        id = id,
+        categoryId = categoryId,
+        title = title,
+        description = description,
+        operation = operation,
+        isEnabled = isEnabled,
+        orderIndex = orderIndex,
+    )
+}
+
+fun ActionCardEntity.toDomain(): ActionCard {
+    return toDomainOrNull() ?: error("Unknown card operation type: $operationType")
+}
 
 fun newCategoryEntity(
     name: String,
@@ -93,6 +107,17 @@ fun newActionCardEntity(
         orderIndex = orderIndex,
     )
 
+    is ActionCardOperation.LaunchApp -> ActionCardEntity(
+        categoryId = categoryId,
+        title = title,
+        description = description,
+        operationType = OPERATION_LAUNCH_APP,
+        appPackageName = operation.packageName,
+        appLabel = operation.appLabel,
+        isEnabled = isEnabled,
+        orderIndex = orderIndex,
+    )
+
     is ActionCardOperation.WirelessDebugging -> ActionCardEntity(
         categoryId = categoryId,
         title = title,
@@ -100,5 +125,19 @@ fun newActionCardEntity(
         operationType = OPERATION_WIRELESS_DEBUGGING,
         isEnabled = isEnabled,
         orderIndex = orderIndex,
+    )
+}
+
+internal fun ActionCard.toUpdatedEntity(existing: ActionCardEntity): ActionCardEntity {
+    return newActionCardEntity(
+        categoryId = categoryId,
+        title = title,
+        description = description,
+        operation = operation,
+        isEnabled = isEnabled,
+        orderIndex = existing.orderIndex,
+    ).copy(
+        id = existing.id,
+        createdAt = existing.createdAt,
     )
 }

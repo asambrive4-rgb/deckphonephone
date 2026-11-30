@@ -1,11 +1,14 @@
 package com.example.deckphonephone.deck.platform
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import com.example.deckphonephone.deck.application.BluetoothDeviceActionPort
 import com.example.deckphonephone.deck.application.BluetoothDeviceActionResult
+import kotlinx.coroutines.CancellationException
 
 class AndroidBluetoothDeviceActionAdapter(
     private val context: Context,
@@ -19,54 +22,50 @@ class AndroidBluetoothDeviceActionAdapter(
             deviceAddress = deviceAddress,
         )
 
-        return runCatching {
+        return try {
             if (!isAccessibilityServiceEnabled()) {
-                return@runCatching if (openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)) {
+                return if (openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)) {
                     BluetoothDeviceActionResult.AccessibilityPermissionRequired
                 } else {
                     BluetoothDeviceActionResult.SettingsOpenFailed
                 }
             }
 
-            if (!BluetoothSettingsAutomationCoordinator.tryStart(request)) {
-                return@runCatching BluetoothDeviceActionResult.AlreadyRunning
+            if (!BluetoothSettingsAutomationCoordinator.tryStart(request, notifyListener = false)) {
+                return BluetoothDeviceActionResult.AlreadyRunning
             }
 
             if (!openSettings(Settings.ACTION_BLUETOOTH_SETTINGS)) {
                 BluetoothSettingsAutomationCoordinator.clearIfCurrent(request)
-                return@runCatching BluetoothDeviceActionResult.SettingsOpenFailed
+                return BluetoothDeviceActionResult.SettingsOpenFailed
             }
 
+            BluetoothSettingsAutomationCoordinator.notifyPendingRequest()
             BluetoothDeviceActionResult.Started
-        }.getOrElse {
+        } catch (e: CancellationException) {
+            BluetoothSettingsAutomationCoordinator.clearIfCurrent(request)
+            throw e
+        } catch (_: Exception) {
             BluetoothSettingsAutomationCoordinator.clearIfCurrent(request)
             BluetoothDeviceActionResult.Failure
         }
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
-        val isAccessibilityEnabled = Settings.Secure.getInt(
-            context.contentResolver,
-            Settings.Secure.ACCESSIBILITY_ENABLED,
-            0,
-        ) == 1
-        if (!isAccessibilityEnabled) return false
+        val accessibilityManager = context.getSystemService(AccessibilityManager::class.java)
+            ?: return false
+        if (!accessibilityManager.isEnabled) return false
 
         val expectedComponent = ComponentName(
             context,
             DeckBluetoothAccessibilityService::class.java,
         )
-        val enabledServices = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ).orEmpty()
-
-        return enabledServices
-            .split(':')
-            .mapNotNull(ComponentName::unflattenFromString)
-            .any { component ->
-                component.packageName == expectedComponent.packageName &&
-                    component.className == expectedComponent.className
+        return accessibilityManager
+            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { serviceInfo ->
+                val info = serviceInfo.resolveInfo?.serviceInfo ?: return@any false
+                info.packageName == expectedComponent.packageName &&
+                    info.name == expectedComponent.className
             }
     }
 

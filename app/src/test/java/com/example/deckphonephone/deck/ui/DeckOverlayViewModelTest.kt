@@ -495,6 +495,9 @@ private fun DeckRepository.toUseCases(
         updateWebActionCard = UpdateWebActionCardUseCase(this),
         updateBluetoothDeviceActionCard = UpdateBluetoothDeviceActionCardUseCase(this),
         updateWirelessDebuggingActionCard = UpdateWirelessDebuggingActionCardUseCase(this),
+        createLaunchAppActionCard = com.example.deckphonephone.deck.application.CreateLaunchAppActionCardUseCase(this),
+        listInstalledApps = com.example.deckphonephone.deck.application.ListInstalledAppsUseCase(EmptyInstalledAppsPort),
+        updateLaunchAppActionCard = com.example.deckphonephone.deck.application.UpdateLaunchAppActionCardUseCase(this),
         deleteActionCard = DeleteActionCardUseCase(this),
         setActionCardEnabled = SetActionCardEnabledUseCase(this),
         executeActionCard = ExecuteActionCardUseCase(
@@ -502,6 +505,7 @@ private fun DeckRepository.toUseCases(
             copyTextPort = AlwaysSuccessfulCopyTextPort,
             bluetoothDeviceActionPort = AlwaysSuccessfulBluetoothDeviceActionPort,
             wirelessDebuggingSettingsPort = AlwaysSuccessfulWirelessDebuggingSettingsPort,
+            launchInstalledAppPort = AlwaysSuccessfulLaunchInstalledAppPort,
         ),
         observeOverlayHandPreference = ObserveOverlayHandPreferenceUseCase(appPreferenceRepository),
         setOverlayHandPreference = SetOverlayHandPreferenceUseCase(appPreferenceRepository),
@@ -548,4 +552,16 @@ private class FakeWirelessDebuggingStatusPort(
     private val statusFlow: Flow<Boolean>,
 ) : WirelessDebuggingStatusPort {
     override fun observeWirelessDebuggingStatus(): Flow<Boolean> = statusFlow
+}
+
+private object EmptyInstalledAppsPort : com.example.deckphonephone.deck.application.InstalledAppsPort {
+    override suspend fun listInstalledApps(): com.example.deckphonephone.deck.application.InstalledAppsResult {
+        return com.example.deckphonephone.deck.application.InstalledAppsResult.Success(emptyList())
+    }
+}
+
+private object AlwaysSuccessfulLaunchInstalledAppPort : com.example.deckphonephone.deck.application.LaunchInstalledAppPort {
+    override suspend fun launchInstalledApp(packageName: String): com.example.deckphonephone.deck.application.LaunchInstalledAppResult {
+        return com.example.deckphonephone.deck.application.LaunchInstalledAppResult.Success
+    }
 }

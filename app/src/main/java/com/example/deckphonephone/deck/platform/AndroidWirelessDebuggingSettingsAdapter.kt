@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.service.quicksettings.TileService
 import com.example.deckphonephone.deck.application.WirelessDebuggingSettingsPort
 import com.example.deckphonephone.deck.application.WirelessDebuggingSettingsResult
 
@@ -12,64 +13,44 @@ class AndroidWirelessDebuggingSettingsAdapter(
     private val context: Context,
 ) : WirelessDebuggingSettingsPort {
     override suspend fun openWirelessDebuggingSettings(): WirelessDebuggingSettingsResult {
-        val qsTileIntent = Intent(ACTION_QS_TILE_PREFERENCES).apply {
-            setPackage(SETTINGS_PACKAGE_NAME)
-            putExtra(
-                Intent.EXTRA_COMPONENT_NAME,
-                ComponentName(SETTINGS_PACKAGE_NAME, WIRELESS_DEBUGGING_TILE_CLASS)
-            )
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(qsTileIntent)
-            return WirelessDebuggingSettingsResult.Success
-        } catch (_: ActivityNotFoundException) {
-            // Fallback
-        } catch (_: SecurityException) {
-            // Fallback
-        }
+        val candidates = listOf(
+            Intent(TileService.ACTION_QS_TILE_PREFERENCES).apply {
+                setPackage(SETTINGS_PACKAGE_NAME)
+                putExtra(
+                    Intent.EXTRA_COMPONENT_NAME,
+                    ComponentName(SETTINGS_PACKAGE_NAME, WIRELESS_DEBUGGING_TILE_CLASS),
+                )
+            },
+            Intent(ACTION_WIRELESS_DEBUGGING_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS),
+        )
 
-        val wirelessDebuggingIntent = Intent(ACTION_WIRELESS_DEBUGGING_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (tryStartActivity(intent)) {
+                return WirelessDebuggingSettingsResult.Success
+            }
         }
-        try {
-            context.startActivity(wirelessDebuggingIntent)
-            return WirelessDebuggingSettingsResult.Success
-        } catch (_: ActivityNotFoundException) {
-            // Fallback to development settings
-        } catch (_: SecurityException) {
-            // Fallback to development settings
-        }
+        return WirelessDebuggingSettingsResult.SettingsOpenFailed
+    }
 
-        val devSettingsIntent = Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        try {
-            context.startActivity(devSettingsIntent)
-            return WirelessDebuggingSettingsResult.Success
-        } catch (_: ActivityNotFoundException) {
-            // Fallback to general settings
-        } catch (_: SecurityException) {
-            // Fallback to general settings
-        }
-
-        val generalSettingsIntent = Intent(Settings.ACTION_SETTINGS).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+    private fun tryStartActivity(intent: Intent): Boolean {
         return try {
-            context.startActivity(generalSettingsIntent)
-            WirelessDebuggingSettingsResult.Success
+            context.startActivity(intent)
+            true
         } catch (_: ActivityNotFoundException) {
-            WirelessDebuggingSettingsResult.SettingsOpenFailed
+            false
         } catch (_: SecurityException) {
-            WirelessDebuggingSettingsResult.SettingsOpenFailed
+            false
         }
     }
 
     companion object {
-        internal const val ACTION_QS_TILE_PREFERENCES = "android.service.quicksettings.action.QS_TILE_PREFERENCES"
         internal const val SETTINGS_PACKAGE_NAME = "com.android.settings"
-        internal const val WIRELESS_DEBUGGING_TILE_CLASS = "com.android.settings.development.qstile.DevelopmentTiles\$WirelessDebugging"
-        internal const val ACTION_WIRELESS_DEBUGGING_SETTINGS = "android.settings.WIRELESS_DEBUGGING_SETTINGS"
+        internal const val WIRELESS_DEBUGGING_TILE_CLASS =
+            "com.android.settings.development.qstile.DevelopmentTiles\$WirelessDebugging"
+        internal const val ACTION_WIRELESS_DEBUGGING_SETTINGS =
+            "android.settings.WIRELESS_DEBUGGING_SETTINGS"
     }
 }

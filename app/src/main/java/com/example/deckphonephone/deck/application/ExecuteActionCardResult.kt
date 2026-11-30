@@ -13,6 +13,8 @@ sealed interface ExecuteActionCardResult {
     data object BluetoothAutomationAlreadyRunning : ExecuteActionCardResult
     data object BluetoothDeviceAddressBlank : ExecuteActionCardResult
     data object BluetoothAutomationFailed : ExecuteActionCardResult
+    data class LaunchedApp(val appLabel: String) : ExecuteActionCardResult
+    data class LaunchAppFailed(val appLabel: String) : ExecuteActionCardResult
     data object OpenedWirelessDebuggingSettings : ExecuteActionCardResult
     data object WirelessDebuggingSettingsOpenFailed : ExecuteActionCardResult
 }

@@ -3,7 +3,6 @@ package com.example.deckphonephone.deck.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -33,10 +34,12 @@ class ReorderableGridState<T>(
     initialItems: List<T> = emptyList(),
     private val scope: CoroutineScope,
     private val hapticFeedback: HapticFeedback,
-    private val onReorder: (List<T>) -> Unit,
-    private val canReorderItem: (index: Int, item: T) -> Boolean = { _, _ -> true },
+    private val autoScrollEdgePx: Float,
+    private val autoScrollStepPx: Float,
+    private val getOnReorder: () -> (List<T>) -> Unit,
+    private val getCanReorderItem: () -> (index: Int, item: T) -> Boolean,
 ) {
-    var items by mutableStateOf<List<T>>(initialItems)
+    var items by mutableStateOf(initialItems)
         private set
 
     var draggingItemIndex by mutableStateOf<Int?>(null)
@@ -45,11 +48,29 @@ class ReorderableGridState<T>(
     var dragOffset by mutableStateOf(Offset.Zero)
         private set
 
+    private var committedItems: List<T> = initialItems
+    private var pendingCommittedItems: List<T>? = null
+    private var hasSwappedDuringDrag = false
     private var initialItemOffset by mutableStateOf(IntOffset.Zero)
     private var initialItemSize by mutableStateOf(IntSize.Zero)
 
     fun updateItems(newItems: List<T>) {
-        if (draggingItemIndex == null) {
+        committedItems = newItems
+        if (draggingItemIndex != null) return
+
+        val pending = pendingCommittedItems
+        if (pending != null) {
+            if (newItems == pending) {
+                pendingCommittedItems = null
+                items = newItems
+            } else if (newItems.size != pending.size) {
+                pendingCommittedItems = null
+                items = newItems
+            }
+            return
+        }
+
+        if (items != newItems) {
             items = newItems
         }
     }
@@ -62,8 +83,11 @@ class ReorderableGridState<T>(
         } ?: return
 
         val index = hitItem.index
-        if (index in items.indices && canReorderItem(index, items[index])) {
+        val canReorder = getCanReorderItem()
+        if (index in items.indices && canReorder(index, items[index])) {
             draggingItemIndex = index
+            hasSwappedDuringDrag = false
+            pendingCommittedItems = null
             initialItemOffset = hitItem.offset
             initialItemSize = hitItem.size
             dragOffset = Offset.Zero
@@ -75,26 +99,25 @@ class ReorderableGridState<T>(
         val currentIndex = draggingItemIndex ?: return
         dragOffset += dragAmount
 
-        // Auto-scroll when near edges
         val viewportHeight = gridState.layoutInfo.viewportSize.height
         val currentTop = initialItemOffset.y + dragOffset.y
         val currentBottom = currentTop + initialItemSize.height
-        if (currentTop < 50f) {
-            scope.launch { gridState.scrollBy(-15f) }
-        } else if (currentBottom > viewportHeight - 50f) {
-            scope.launch { gridState.scrollBy(15f) }
+        if (currentTop < autoScrollEdgePx) {
+            scope.launch { gridState.scrollBy(-autoScrollStepPx) }
+        } else if (currentBottom > viewportHeight - autoScrollEdgePx) {
+            scope.launch { gridState.scrollBy(autoScrollStepPx) }
         }
 
-        // Check if dragged item overlaps another item center
         val draggedCenter = Offset(
             x = initialItemOffset.x + dragOffset.x + initialItemSize.width / 2f,
             y = initialItemOffset.y + dragOffset.y + initialItemSize.height / 2f,
         )
 
+        val canReorder = getCanReorderItem()
         val targetItem = gridState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
             item.index != currentIndex &&
                 item.index in items.indices &&
-                canReorderItem(item.index, items[item.index]) &&
+                canReorder(item.index, items[item.index]) &&
                 draggedCenter.x in item.offset.x.toFloat()..(item.offset.x + item.size.width).toFloat() &&
                 draggedCenter.y in item.offset.y.toFloat()..(item.offset.y + item.size.height).toFloat()
         }
@@ -105,8 +128,8 @@ class ReorderableGridState<T>(
             val movedItem = mutableList.removeAt(currentIndex)
             mutableList.add(targetIndex, movedItem)
             items = mutableList
+            hasSwappedDuringDrag = true
 
-            // Compensate offset for swap
             val offsetDelta = targetItem.offset - initialItemOffset
             dragOffset -= Offset(offsetDelta.x.toFloat(), offsetDelta.y.toFloat())
             initialItemOffset = targetItem.offset
@@ -118,16 +141,22 @@ class ReorderableGridState<T>(
 
     fun onDragEnd() {
         val finalIndex = draggingItemIndex
+        val didSwap = hasSwappedDuringDrag
         draggingItemIndex = null
         dragOffset = Offset.Zero
-        if (finalIndex != null) {
-            onReorder(items)
+        hasSwappedDuringDrag = false
+        if (finalIndex != null && didSwap) {
+            pendingCommittedItems = items
+            getOnReorder()(items)
         }
     }
 
     fun onDragCancel() {
         draggingItemIndex = null
         dragOffset = Offset.Zero
+        hasSwappedDuringDrag = false
+        pendingCommittedItems = null
+        items = committedItems
     }
 }
 
@@ -140,22 +169,26 @@ fun <T> rememberReorderableGridState(
 ): ReorderableGridState<T> {
     val scope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
-    val state = remember(gridState) {
+    val density = LocalDensity.current
+    val autoScrollEdgePx = with(density) { 48.dp.toPx() }
+    val autoScrollStepPx = with(density) { 12.dp.toPx() }
+    val latestOnReorder by rememberUpdatedState(onReorder)
+    val latestCanReorderItem by rememberUpdatedState(canReorderItem)
+
+    val state = remember(gridState, autoScrollEdgePx, autoScrollStepPx) {
         ReorderableGridState(
             gridState = gridState,
             initialItems = items,
             scope = scope,
             hapticFeedback = hapticFeedback,
-            onReorder = onReorder,
-            canReorderItem = canReorderItem,
+            autoScrollEdgePx = autoScrollEdgePx,
+            autoScrollStepPx = autoScrollStepPx,
+            getOnReorder = { latestOnReorder },
+            getCanReorderItem = { latestCanReorderItem },
         )
     }
 
-    if (state.draggingItemIndex == null && state.items != items) {
-        state.updateItems(items)
-    }
-
-    LaunchedEffect(items) {
+    LaunchedEffect(state, items) {
         state.updateItems(items)
     }
 
@@ -182,22 +215,21 @@ fun <T> Modifier.reorderableItem(
     index: Int,
 ): Modifier {
     val isDragging = state.draggingItemIndex == index
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isDragging) 1.05f else 1f,
         label = "reorder-item-scale",
     )
 
-    return if (isDragging) {
-        this
-            .zIndex(10f)
-            .graphicsLayer {
+    return this
+        .zIndex(if (isDragging) 10f else 1f)
+        .graphicsLayer {
+            val scale = scaleState.value
+            if (isDragging) {
                 translationX = state.dragOffset.x
                 translationY = state.dragOffset.y
-                scaleX = scale
-                scaleY = scale
                 shadowElevation = 12.dp.toPx()
             }
-    } else {
-        this.zIndex(1f)
-    }
+            scaleX = scale
+            scaleY = scale
+        }
 }

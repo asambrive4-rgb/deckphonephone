@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.deckphonephone.deck.application.InstalledApp
 import com.example.deckphonephone.deck.application.PairedBluetoothDevice
 import com.example.deckphonephone.ui.theme.BibataSurface
 import com.example.deckphonephone.ui.theme.BibataSurfaceSoft
@@ -214,12 +215,15 @@ internal fun ActionCardEditDialog(
     editState: ActionCardEditState,
     bluetoothDevices: List<PairedBluetoothDevice>,
     isBluetoothDevicesLoading: Boolean,
+    installedApps: List<InstalledApp>,
+    isInstalledAppsLoading: Boolean,
     isNotificationAccessGranted: Boolean = false,
     onOpenNotificationAccessSettings: () -> Unit = {},
     onTitleChanged: (String) -> Unit,
     onPayloadChanged: (String) -> Unit,
     onActionCardTypeChanged: (ActionCardType) -> Unit,
     onBluetoothDeviceSelected: (PairedBluetoothDevice) -> Unit,
+    onInstalledAppSelected: (InstalledApp) -> Unit,
     onEnabledChanged: (Boolean) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
@@ -289,6 +293,13 @@ internal fun ActionCardEditDialog(
                     isLoading = isBluetoothDevicesLoading,
                     onDeviceSelected = onBluetoothDeviceSelected,
                 )
+            } else if (editState.selectedActionCardType == ActionCardType.LaunchApp) {
+                InstalledAppSelector(
+                    apps = installedApps,
+                    selectedApp = editState.selectedInstalledApp,
+                    isLoading = isInstalledAppsLoading,
+                    onAppSelected = onInstalledAppSelected,
+                )
             } else if (editState.selectedActionCardType == ActionCardType.WirelessDebugging) {
                 WirelessDebuggingInfoBox(
                     isNotificationAccessGranted = isNotificationAccessGranted,
@@ -317,10 +328,10 @@ internal fun ActionCardEditDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "카드 활성화",
                             style = MaterialTheme.typography.bodyMedium,
@@ -440,6 +451,23 @@ internal fun ActionCardTypeChips(
                 modifier = Modifier.weight(1f),
             )
             DeckChip(
+                selected = selectedActionCardType == ActionCardType.LaunchApp,
+                onClick = { onActionCardTypeChanged(ActionCardType.LaunchApp) },
+                label = ActionCardType.LaunchApp.label(),
+                leadingIcon = {
+                    ActionCardTypeIcon(
+                        type = ActionCardType.LaunchApp,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DeckChip(
                 selected = selectedActionCardType == ActionCardType.WirelessDebugging,
                 onClick = { onActionCardTypeChanged(ActionCardType.WirelessDebugging) },
                 label = ActionCardType.WirelessDebugging.label(),
@@ -460,6 +488,7 @@ internal fun ActionCardType.label(): String {
         ActionCardType.Text -> "문구"
         ActionCardType.Web -> "웹"
         ActionCardType.Bluetooth -> "블루투스"
+        ActionCardType.LaunchApp -> "앱 실행"
         ActionCardType.WirelessDebugging -> "무선 디버깅"
     }
 }
@@ -469,6 +498,7 @@ private fun ActionCardType.payloadLabel(): String {
         ActionCardType.Text -> "복사할 문구"
         ActionCardType.Web -> "열 웹페이지 주소"
         ActionCardType.Bluetooth -> "블루투스 기기"
+        ActionCardType.LaunchApp -> "실행할 앱"
         ActionCardType.WirelessDebugging -> "무선 디버깅"
     }
 }
@@ -490,12 +520,16 @@ internal fun CreateItemDialog(
     bluetoothDevices: List<PairedBluetoothDevice>,
     selectedBluetoothDevice: PairedBluetoothDevice?,
     isBluetoothDevicesLoading: Boolean,
+    selectedInstalledApp: InstalledApp?,
+    installedApps: List<InstalledApp>,
+    isInstalledAppsLoading: Boolean,
     isNotificationAccessGranted: Boolean = false,
     onOpenNotificationAccessSettings: () -> Unit = {},
     onActionCardTitleChanged: (String) -> Unit,
     onActionCardPayloadChanged: (String) -> Unit,
     onActionCardTypeChanged: (ActionCardType) -> Unit,
     onBluetoothDeviceSelected: (PairedBluetoothDevice) -> Unit,
+    onInstalledAppSelected: (InstalledApp) -> Unit,
     onSelectCategoryStep: () -> Unit,
     onSelectActionCardStep: () -> Unit,
     onCreateCategory: () -> Unit,
@@ -682,6 +716,13 @@ internal fun CreateItemDialog(
                                 selectedDevice = selectedBluetoothDevice,
                                 isLoading = isBluetoothDevicesLoading,
                                 onDeviceSelected = onBluetoothDeviceSelected,
+                            )
+                        } else if (selectedActionCardType == ActionCardType.LaunchApp) {
+                            InstalledAppSelector(
+                                apps = installedApps,
+                                selectedApp = selectedInstalledApp,
+                                isLoading = isInstalledAppsLoading,
+                                onAppSelected = onInstalledAppSelected,
                             )
                         } else if (selectedActionCardType == ActionCardType.WirelessDebugging) {
                             WirelessDebuggingInfoBox(

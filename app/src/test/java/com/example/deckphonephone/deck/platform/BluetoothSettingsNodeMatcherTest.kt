@@ -100,6 +100,32 @@ class BluetoothSettingsNodeMatcherTest {
     }
 
     @Test
+    fun `prefers exact device name over partial substring match`() {
+        val exact = BluetoothSettingsRowCandidate(
+            value = "exact",
+            texts = listOf("Buds", "연결되지 않음"),
+        )
+        val longer = BluetoothSettingsRowCandidate(
+            value = "longer",
+            texts = listOf("Galaxy Buds Pro", "연결됨"),
+        )
+
+        val result = BluetoothSettingsNodeMatcher.findTarget(
+            candidates = listOf(longer, exact),
+            deviceName = "Buds",
+            deviceAddress = "AC:80:0A:20:CB:AF",
+        )
+
+        assertEquals(
+            BluetoothSettingsNodeMatch.Found(
+                candidate = exact,
+                state = BluetoothSettingsDeviceState.Disconnected,
+            ),
+            result,
+        )
+    }
+
+    @Test
     fun `infers common korean and english connection states`() {
         assertEquals(
             BluetoothSettingsDeviceState.Connected,
