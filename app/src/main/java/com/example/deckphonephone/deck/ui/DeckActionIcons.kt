@@ -2,10 +2,12 @@
 package com.example.deckphonephone.deck.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -23,56 +25,58 @@ internal fun CopyTextIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
-    Canvas(modifier = modifier.size(16.dp)) {
-        val w = size.width
-        val h = size.height
-        val strokeWidth = 1.5.dp.toPx()
-        val corner = 2.dp.toPx()
+    Spacer(
+        modifier = modifier
+            .size(16.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val strokeWidth = 1.5.dp.toPx()
+                val corner = 2.dp.toPx()
+                val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                val cornerRadius = CornerRadius(corner, corner)
+                val backPath = Path().apply {
+                    moveTo(w * 0.36f, h * 0.12f)
+                    lineTo(w * 0.88f - corner, h * 0.12f)
+                    quadraticTo(w * 0.88f, h * 0.12f, w * 0.88f, h * 0.12f + corner)
+                    lineTo(w * 0.88f, h * 0.66f - corner)
+                    quadraticTo(w * 0.88f, h * 0.66f, w * 0.88f - corner, h * 0.66f)
+                    lineTo(w * 0.70f, h * 0.66f)
+                }
+                val frontTopLeft = Offset(w * 0.12f, h * 0.26f)
+                val frontSize = Size(w * 0.56f, h * 0.62f)
+                val textStroke = 1.3.dp.toPx()
+                val line1Start = Offset(w * 0.24f, h * 0.47f)
+                val line1End = Offset(w * 0.56f, h * 0.47f)
+                val line2Start = Offset(w * 0.24f, h * 0.67f)
+                val line2End = Offset(w * 0.44f, h * 0.67f)
 
-        // 1. 뒷장 문서 (외곽선: 상단/우측으로 살짝 비껴난 문서)
-        val backPath = Path().apply {
-            moveTo(w * 0.36f, h * 0.12f)
-            lineTo(w * 0.88f - corner, h * 0.12f)
-            quadraticTo(w * 0.88f, h * 0.12f, w * 0.88f, h * 0.12f + corner)
-            lineTo(w * 0.88f, h * 0.66f - corner)
-            quadraticTo(w * 0.88f, h * 0.66f, w * 0.88f - corner, h * 0.66f)
-            lineTo(w * 0.70f, h * 0.66f)
-        }
-        drawPath(
-            path = backPath,
-            color = tint,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-
-        // 2. 앞장 문서 (전면에 위치한 둥근 사각 테두리)
-        val frontWidth = w * 0.56f
-        val frontHeight = h * 0.62f
-        val frontTopLeft = Offset(w * 0.12f, h * 0.26f)
-        drawRoundRect(
-            color = tint,
-            topLeft = frontTopLeft,
-            size = Size(frontWidth, frontHeight),
-            cornerRadius = CornerRadius(corner, corner),
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-
-        // 3. 앞장 내부 텍스트 가로선 2개
-        val textStroke = 1.3.dp.toPx()
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.24f, h * 0.47f),
-            end = Offset(w * 0.56f, h * 0.47f),
-            strokeWidth = textStroke,
-            cap = StrokeCap.Round,
-        )
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.24f, h * 0.67f),
-            end = Offset(w * 0.44f, h * 0.67f),
-            strokeWidth = textStroke,
-            cap = StrokeCap.Round,
-        )
-    }
+                onDrawBehind {
+                    drawPath(path = backPath, color = tint, style = stroke)
+                    drawRoundRect(
+                        color = tint,
+                        topLeft = frontTopLeft,
+                        size = frontSize,
+                        cornerRadius = cornerRadius,
+                        style = stroke,
+                    )
+                    drawLine(
+                        color = tint,
+                        start = line1Start,
+                        end = line1End,
+                        strokeWidth = textStroke,
+                        cap = StrokeCap.Round,
+                    )
+                    drawLine(
+                        color = tint,
+                        start = line2Start,
+                        end = line2End,
+                        strokeWidth = textStroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            },
+    )
 }
 
 @Composable
@@ -80,62 +84,51 @@ internal fun WebIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
-    Canvas(modifier = modifier.size(16.dp)) {
-        val w = size.width
-        val h = size.height
-        val strokeWidth = 1.5.dp.toPx()
-        val radius = w * 0.40f
-        val center = Offset(w * 0.50f, h * 0.50f)
+    Spacer(
+        modifier = modifier
+            .size(16.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val strokeWidth = 1.5.dp.toPx()
+                val radius = w * 0.40f
+                val center = Offset(w * 0.50f, h * 0.50f)
+                val ovalWidth = radius * 0.90f
+                val ovalTopLeft = Offset(center.x - ovalWidth / 2f, center.y - radius)
+                val ovalSize = Size(ovalWidth, radius * 2f)
+                val mainStroke = Stroke(width = strokeWidth)
+                val latStroke = Stroke(width = strokeWidth * 0.85f, cap = StrokeCap.Round)
+                val latYOffset = radius * 0.52f
+                val latXSpan = sqrt((radius * radius - latYOffset * latYOffset).coerceAtLeast(0f))
+                val topLatPath = Path().apply {
+                    moveTo(center.x - latXSpan, center.y - latYOffset)
+                    quadraticTo(center.x, center.y - latYOffset * 0.35f, center.x + latXSpan, center.y - latYOffset)
+                }
+                val bottomLatPath = Path().apply {
+                    moveTo(center.x - latXSpan, center.y + latYOffset)
+                    quadraticTo(center.x, center.y + latYOffset * 0.35f, center.x + latXSpan, center.y + latYOffset)
+                }
 
-        // 1. 외곽 원 (지구본 원형 테두리)
-        drawCircle(
-            color = tint,
-            radius = radius,
-            center = center,
-            style = Stroke(width = strokeWidth),
-        )
-
-        // 2. 적도선 (중앙 수평선)
-        drawLine(
-            color = tint,
-            start = Offset(center.x - radius, center.y),
-            end = Offset(center.x + radius, center.y),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round,
-        )
-
-        // 3. 자오선 타원 (세로 타원)
-        val ovalWidth = radius * 0.90f
-        drawOval(
-            color = tint,
-            topLeft = Offset(center.x - ovalWidth / 2f, center.y - radius),
-            size = Size(ovalWidth, radius * 2f),
-            style = Stroke(width = strokeWidth),
-        )
-
-        // 4. 상단 & 하단 위도 호 (3D 구체 곡률을 표현하는 부드러운 위도선)
-        val latYOffset = radius * 0.52f
-        val latXSpan = sqrt((radius * radius - latYOffset * latYOffset).coerceAtLeast(0f))
-        val topLatPath = Path().apply {
-            moveTo(center.x - latXSpan, center.y - latYOffset)
-            quadraticTo(center.x, center.y - latYOffset * 0.35f, center.x + latXSpan, center.y - latYOffset)
-        }
-        drawPath(
-            path = topLatPath,
-            color = tint,
-            style = Stroke(width = strokeWidth * 0.85f, cap = StrokeCap.Round),
-        )
-
-        val bottomLatPath = Path().apply {
-            moveTo(center.x - latXSpan, center.y + latYOffset)
-            quadraticTo(center.x, center.y + latYOffset * 0.35f, center.x + latXSpan, center.y + latYOffset)
-        }
-        drawPath(
-            path = bottomLatPath,
-            color = tint,
-            style = Stroke(width = strokeWidth * 0.85f, cap = StrokeCap.Round),
-        )
-    }
+                onDrawBehind {
+                    drawCircle(color = tint, radius = radius, center = center, style = mainStroke)
+                    drawLine(
+                        color = tint,
+                        start = Offset(center.x - radius, center.y),
+                        end = Offset(center.x + radius, center.y),
+                        strokeWidth = strokeWidth,
+                        cap = StrokeCap.Round,
+                    )
+                    drawOval(
+                        color = tint,
+                        topLeft = ovalTopLeft,
+                        size = ovalSize,
+                        style = mainStroke,
+                    )
+                    drawPath(path = topLatPath, color = tint, style = latStroke)
+                    drawPath(path = bottomLatPath, color = tint, style = latStroke)
+                }
+            },
+    )
 }
 
 @Composable
@@ -143,40 +136,40 @@ internal fun BluetoothIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
-    Canvas(modifier = modifier.size(16.dp)) {
-        val w = size.width
-        val h = size.height
-        val strokeWidth = 1.6.dp.toPx()
+    Spacer(
+        modifier = modifier
+            .size(16.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val stroke = Stroke(
+                    width = 1.6.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
+                val cx = w * 0.50f
+                val leftX = w * 0.24f
+                val rightX = w * 0.76f
+                val topY = h * 0.12f
+                val bottomY = h * 0.88f
+                val topQuarterY = h * 0.31f
+                val bottomQuarterY = h * 0.69f
 
-        val cx = w * 0.50f
-        val leftX = w * 0.24f
-        val rightX = w * 0.76f
+                // Bluetooth SIG 공식 표준 1-Path 대칭 벡터
+                val path = Path().apply {
+                    moveTo(leftX, topQuarterY)
+                    lineTo(rightX, bottomQuarterY)
+                    lineTo(cx, bottomY)
+                    lineTo(cx, topY)
+                    lineTo(rightX, topQuarterY)
+                    lineTo(leftX, bottomQuarterY)
+                }
 
-        val topY = h * 0.12f
-        val bottomY = h * 0.88f
-        val topQuarterY = h * 0.31f
-        val bottomQuarterY = h * 0.69f
-
-        // Bluetooth SIG 공식 표준 1-Path 대칭 벡터
-        val path = Path().apply {
-            moveTo(leftX, topQuarterY)
-            lineTo(rightX, bottomQuarterY)
-            lineTo(cx, bottomY)
-            lineTo(cx, topY)
-            lineTo(rightX, topQuarterY)
-            lineTo(leftX, bottomQuarterY)
-        }
-
-        drawPath(
-            path = path,
-            color = tint,
-            style = Stroke(
-                width = strokeWidth,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
-        )
-    }
+                onDrawBehind {
+                    drawPath(path = path, color = tint, style = stroke)
+                }
+            },
+    )
 }
 
 @Composable

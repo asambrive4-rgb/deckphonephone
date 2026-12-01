@@ -30,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,7 +89,12 @@ fun DeckSettingScreen(
     onOpenNotificationAccessSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val selectedCategory = uiState.categories.firstOrNull { it.id == uiState.selectedCategoryId }
+    val selectedCategory = remember(uiState.categories, uiState.selectedCategoryId) {
+        uiState.categories.firstOrNull { it.id == uiState.selectedCategoryId }
+    }
+    val homeTiles = remember(uiState.categories, uiState.rootActionCards) {
+        uiState.homeTiles
+    }
     val targetBackground = if (selectedCategory == null) {
         DeckUiColors.categoryScreenBackground
     } else {
@@ -158,6 +164,7 @@ fun DeckSettingScreen(
     ) { innerPadding ->
         AnimatedContent(
             targetState = selectedCategory,
+            contentKey = { it?.id },
             transitionSpec = {
                 fadeIn(animationSpec = tween(120)) togetherWith
                     fadeOut(animationSpec = tween(90))
@@ -167,7 +174,7 @@ fun DeckSettingScreen(
         ) { category ->
             if (category == null) {
                 HomeScreen(
-                    tiles = uiState.homeTiles,
+                    tiles = homeTiles,
                     connectedActionCardIds = uiState.connectedActionCardIds,
                     onCreateChoiceRequested = onCreateChoiceRequested,
                     onCategorySelected = onCategorySelected,
@@ -322,7 +329,11 @@ private fun HomeScreen(
             .fillMaxSize()
             .reorderableGrid(reorderState),
     ) {
-        itemsIndexed(reorderState.items, key = { _, tile -> tile.key }) { index, tile ->
+        itemsIndexed(
+            items = reorderState.items,
+            key = { _, tile -> tile.key },
+            contentType = { _, tile -> tile::class },
+        ) { index, tile ->
             Box(
                 modifier = Modifier
                     .animateItem(fadeInSpec = null, fadeOutSpec = null)
@@ -350,7 +361,7 @@ private fun HomeScreen(
                 }
             }
         }
-        item(key = "home_add_slot") {
+        item(key = "home_add_slot", contentType = "add_slot") {
             DeckEmptyCard(
                 text = "+ 추가",
                 onClick = onCreateChoiceRequested,
@@ -389,7 +400,11 @@ private fun CategoryDetailScreen(
             .fillMaxSize()
             .reorderableGrid(reorderState),
     ) {
-        itemsIndexed(reorderState.items, key = { _, card -> card.id }) { index, card ->
+        itemsIndexed(
+            items = reorderState.items,
+            key = { _, card -> card.id },
+            contentType = { _, _ -> "action_card" },
+        ) { index, card ->
             Box(
                 modifier = Modifier
                     .animateItem(fadeInSpec = null, fadeOutSpec = null)
@@ -405,7 +420,7 @@ private fun CategoryDetailScreen(
                 )
             }
         }
-        item(key = "category_add_slot") {
+        item(key = "category_add_slot", contentType = "add_slot") {
             DeckEmptyCard(
                 text = "+ 추가",
                 onClick = onCreateActionCardRequested,

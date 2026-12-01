@@ -2,10 +2,12 @@
 package com.example.deckphonephone.deck.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -104,41 +106,43 @@ internal fun BackArrowIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
-    Canvas(modifier = modifier.size(18.dp)) {
-        val w = size.width
-        val h = size.height
-        val strokeWidth = 1.8.dp.toPx()
-        val startX = w * 0.24f
-        val endX = w * 0.76f
-        val centerY = h * 0.50f
-        val arrowSpanX = w * 0.24f
-        val arrowSpanY = h * 0.24f
+    Spacer(
+        modifier = modifier
+            .size(18.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val strokeWidth = 1.8.dp.toPx()
+                val startX = w * 0.24f
+                val endX = w * 0.76f
+                val centerY = h * 0.50f
+                val arrowSpanX = w * 0.24f
+                val arrowSpanY = h * 0.24f
+                val lineStart = Offset(startX, centerY)
+                val lineEnd = Offset(endX, centerY)
+                val path = Path().apply {
+                    moveTo(startX + arrowSpanX, centerY - arrowSpanY)
+                    lineTo(startX, centerY)
+                    lineTo(startX + arrowSpanX, centerY + arrowSpanY)
+                }
+                val pathStroke = Stroke(
+                    width = strokeWidth,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
 
-        // 수평 화살대
-        drawLine(
-            color = tint,
-            start = Offset(startX, centerY),
-            end = Offset(endX, centerY),
-            strokeWidth = strokeWidth,
-            cap = StrokeCap.Round,
-        )
-
-        // 45도 대칭 화살촉
-        val path = Path().apply {
-            moveTo(startX + arrowSpanX, centerY - arrowSpanY)
-            lineTo(startX, centerY)
-            lineTo(startX + arrowSpanX, centerY + arrowSpanY)
-        }
-        drawPath(
-            path = path,
-            color = tint,
-            style = Stroke(
-                width = strokeWidth,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
-        )
-    }
+                onDrawBehind {
+                    drawLine(
+                        color = tint,
+                        start = lineStart,
+                        end = lineEnd,
+                        strokeWidth = strokeWidth,
+                        cap = StrokeCap.Round,
+                    )
+                    drawPath(path = path, color = tint, style = pathStroke)
+                }
+            },
+    )
 }
 
 /**
@@ -202,54 +206,47 @@ internal fun EditPencilIcon(
     modifier: Modifier = Modifier,
     tint: Color = LocalContentColor.current,
 ) {
-    Canvas(modifier = modifier.size(16.dp)) {
-        val w = size.width
-        val h = size.height
-        val strokeWidth = 1.5.dp.toPx()
+    Spacer(
+        modifier = modifier
+            .size(16.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val strokeWidth = 1.5.dp.toPx()
+                val stroke = Stroke(
+                    width = strokeWidth,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
+                val bodyPath = Path().apply {
+                    moveTo(w * 0.22f, h * 0.66f)
+                    lineTo(w * 0.66f, h * 0.22f)
+                    lineTo(w * 0.78f, h * 0.34f)
+                    lineTo(w * 0.34f, h * 0.78f)
+                    close()
+                }
+                val tipPath = Path().apply {
+                    moveTo(w * 0.22f, h * 0.66f)
+                    lineTo(w * 0.14f, h * 0.86f)
+                    lineTo(w * 0.34f, h * 0.78f)
+                }
+                val capLineStart = Offset(w * 0.56f, h * 0.32f)
+                val capLineEnd = Offset(w * 0.68f, h * 0.44f)
+                val capStrokeWidth = strokeWidth * 0.8f
 
-        // 펜 몸체 (45도 각도 사각 프레임)
-        val bodyPath = Path().apply {
-            moveTo(w * 0.22f, h * 0.66f)
-            lineTo(w * 0.66f, h * 0.22f)
-            lineTo(w * 0.78f, h * 0.34f)
-            lineTo(w * 0.34f, h * 0.78f)
-            close()
-        }
-        drawPath(
-            path = bodyPath,
-            color = tint,
-            style = Stroke(
-                width = strokeWidth,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
-        )
-
-        // 펜촉 (삼각형 꼭짓점)
-        val tipPath = Path().apply {
-            moveTo(w * 0.22f, h * 0.66f)
-            lineTo(w * 0.14f, h * 0.86f)
-            lineTo(w * 0.34f, h * 0.78f)
-        }
-        drawPath(
-            path = tipPath,
-            color = tint,
-            style = Stroke(
-                width = strokeWidth,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round,
-            ),
-        )
-
-        // 탑 지우개/캡 분리 가로선
-        drawLine(
-            color = tint,
-            start = Offset(w * 0.56f, h * 0.32f),
-            end = Offset(w * 0.68f, h * 0.44f),
-            strokeWidth = strokeWidth * 0.8f,
-            cap = StrokeCap.Round,
-        )
-    }
+                onDrawBehind {
+                    drawPath(path = bodyPath, color = tint, style = stroke)
+                    drawPath(path = tipPath, color = tint, style = stroke)
+                    drawLine(
+                        color = tint,
+                        start = capLineStart,
+                        end = capLineEnd,
+                        strokeWidth = capStrokeWidth,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            },
+    )
 }
 
 /**
@@ -260,24 +257,31 @@ internal fun CategoryFolderIcon(
     modifier: Modifier = Modifier,
     tint: Color = DeckUiColors.categoryLabel,
 ) {
-    Canvas(modifier = modifier.size(width = 16.dp, height = 13.dp)) {
-        val w = size.width
-        val h = size.height
-        val corner = 1.4.dp.toPx()
-        val path = Path().apply {
-            moveTo(corner, 0f)
-            lineTo(w * 0.40f - corner, 0f)
-            quadraticTo(w * 0.40f, 0f, w * 0.46f, h * 0.24f)
-            lineTo(w - corner, h * 0.24f)
-            quadraticTo(w, h * 0.24f, w, h * 0.24f + corner)
-            lineTo(w, h - corner)
-            quadraticTo(w, h, w - corner, h)
-            lineTo(corner, h)
-            quadraticTo(0f, h, 0f, h - corner)
-            lineTo(0f, corner)
-            quadraticTo(0f, 0f, corner, 0f)
-            close()
-        }
-        drawPath(path = path, color = tint)
-    }
+    Spacer(
+        modifier = modifier
+            .size(width = 16.dp, height = 13.dp)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val corner = 1.4.dp.toPx()
+                val path = Path().apply {
+                    moveTo(corner, 0f)
+                    lineTo(w * 0.40f - corner, 0f)
+                    quadraticTo(w * 0.40f, 0f, w * 0.46f, h * 0.24f)
+                    lineTo(w - corner, h * 0.24f)
+                    quadraticTo(w, h * 0.24f, w, h * 0.24f + corner)
+                    lineTo(w, h - corner)
+                    quadraticTo(w, h, w - corner, h)
+                    lineTo(corner, h)
+                    quadraticTo(0f, h, 0f, h - corner)
+                    lineTo(0f, corner)
+                    quadraticTo(0f, 0f, corner, 0f)
+                    close()
+                }
+
+                onDrawBehind {
+                    drawPath(path = path, color = tint)
+                }
+            },
+    )
 }

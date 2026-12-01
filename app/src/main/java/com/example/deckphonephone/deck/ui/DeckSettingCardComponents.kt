@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import com.example.deckphonephone.deck.domain.ActionCard
 import com.example.deckphonephone.deck.domain.DeckCategory
 
+private val CardMenuShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+
 @Composable
 internal fun CategoryCard(
     category: DeckCategory,
@@ -50,9 +52,9 @@ internal fun CategoryCard(
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    shape = CardMenuShape,
                     containerColor = com.example.deckphonephone.ui.theme.BibataSurface,
-                    border = androidx.compose.foundation.BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+                    border = DeckUiColors.cardBorderStroke,
                     shadowElevation = 8.dp,
                 ) {
                     DropdownMenuItem(
@@ -132,9 +134,9 @@ internal fun ActionCardView(
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    shape = CardMenuShape,
                     containerColor = com.example.deckphonephone.ui.theme.BibataSurface,
-                    border = androidx.compose.foundation.BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+                    border = DeckUiColors.cardBorderStroke,
                     shadowElevation = 8.dp,
                 ) {
                     DropdownMenuItem(

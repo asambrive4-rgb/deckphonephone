@@ -21,6 +21,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,57 +40,49 @@ class DeckSettingViewModel(
     private var connectedBluetoothDevices: List<ConnectedBluetoothDevice> = emptyList()
     private var isWirelessDebuggingEnabled: Boolean = false
 
+    private data class ObservedState(
+        val categories: List<DeckCategory>,
+        val overlayHandPreference: OverlayHandPreference,
+        val rootActionCards: List<ActionCard>,
+        val connectedBluetoothDevices: List<ConnectedBluetoothDevice>,
+        val isWirelessDebuggingEnabled: Boolean,
+    )
+
     init {
         viewModelScope.launch(dispatcher) {
-            useCases.observeCategories().collect { categories ->
+            combine(
+                useCases.observeCategories(),
+                useCases.observeOverlayHandPreference(),
+                useCases.observeRootActionCards(),
+                useCases.observeConnectedBluetoothDevices()
+                    .onStart { emit(emptyList()) }
+                    .distinctUntilChanged(),
+                useCases.observeWirelessDebuggingStatus()
+                    .onStart { emit(false) }
+                    .distinctUntilChanged(),
+            ) { categories, overlayHandPreference, rootCards, devices, isWirelessEnabled ->
+                ObservedState(
+                    categories = categories,
+                    overlayHandPreference = overlayHandPreference,
+                    rootActionCards = rootCards,
+                    connectedBluetoothDevices = devices,
+                    isWirelessDebuggingEnabled = isWirelessEnabled,
+                )
+            }.collect { observed ->
+                connectedBluetoothDevices = observed.connectedBluetoothDevices
+                isWirelessDebuggingEnabled = observed.isWirelessDebuggingEnabled
                 _uiState.update { state ->
+                    val displayedCards = if (state.selectedCategoryId == null) {
+                        observed.rootActionCards
+                    } else {
+                        state.actionCards
+                    }
+                    val ids = connectedActionCardIds(displayedCards)
                     state.copy(
-                        categories = categories,
+                        categories = observed.categories,
+                        overlayHandPreference = observed.overlayHandPreference,
+                        rootActionCards = observed.rootActionCards,
                         isCategoriesLoading = false,
-                    )
-                }
-            }
-        }
-        viewModelScope.launch(dispatcher) {
-            useCases.observeOverlayHandPreference().collect { overlayHandPreference ->
-                _uiState.update { state ->
-                    state.copy(overlayHandPreference = overlayHandPreference)
-                }
-            }
-        }
-        viewModelScope.launch(dispatcher) {
-            useCases.observeRootActionCards().collect { rootCards ->
-                _uiState.update { state ->
-                    val displayedCards = if (state.selectedCategoryId == null) rootCards else state.actionCards
-                    val ids = connectedActionCardIds(displayedCards)
-                    state.copy(
-                        rootActionCards = rootCards,
-                        connectedActionCardIds = ids,
-                        connectedBluetoothActionCardIds = ids,
-                    )
-                }
-            }
-        }
-        viewModelScope.launch(dispatcher) {
-            useCases.observeConnectedBluetoothDevices().collect { devices ->
-                connectedBluetoothDevices = devices
-                _uiState.update { state ->
-                    val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
-                    val ids = connectedActionCardIds(displayedCards)
-                    state.copy(
-                        connectedActionCardIds = ids,
-                        connectedBluetoothActionCardIds = ids,
-                    )
-                }
-            }
-        }
-        viewModelScope.launch(dispatcher) {
-            useCases.observeWirelessDebuggingStatus().collect { isEnabled ->
-                isWirelessDebuggingEnabled = isEnabled
-                _uiState.update { state ->
-                    val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
-                    val ids = connectedActionCardIds(displayedCards)
-                    state.copy(
                         connectedActionCardIds = ids,
                         connectedBluetoothActionCardIds = ids,
                     )
@@ -376,7 +371,10 @@ class DeckSettingViewModel(
     }
 
     fun loadInstalledApps() {
-        _uiState.update { it.copy(isInstalledAppsLoading = true, message = null) }
+        val hasCachedApps = _uiState.value.installedApps.isNotEmpty()
+        if (!hasCachedApps) {
+            _uiState.update { it.copy(isInstalledAppsLoading = true, message = null) }
+        }
         installedAppsLoadJob?.cancel()
         installedAppsLoadJob = viewModelScope.launch(dispatcher) {
             when (val result = useCases.listInstalledApps()) {
@@ -539,7 +537,8 @@ class DeckSettingViewModel(
             state.rootActionCards.firstOrNull { it.id == editState.actionCardId }
         } else {
             state.actionCards.firstOrNull { it.id == editState.actionCardId }
-        } ?: (state.rootActionCards + state.actionCards).firstOrNull { it.id == editState.actionCardId }
+        } ?: state.rootActionCards.firstOrNull { it.id == editState.actionCardId }
+            ?: state.actionCards.firstOrNull { it.id == editState.actionCardId }
         if (card == null) {
             showMissingTarget()
             return

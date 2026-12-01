@@ -2,6 +2,8 @@ package com.example.deckphonephone.deck.platform
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import com.example.deckphonephone.deck.application.InstalledApp
 import com.example.deckphonephone.deck.application.InstalledAppsPort
 import com.example.deckphonephone.deck.application.InstalledAppsResult
@@ -18,7 +20,7 @@ class AndroidInstalledAppsAdapter(
             try {
                 val packageManager = context.packageManager
                 val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+                val apps = queryLauncherActivities(packageManager, launcherIntent)
                     .map { info ->
                         InstalledApp(
                             packageName = info.activityInfo.packageName,
@@ -35,5 +37,18 @@ class AndroidInstalledAppsAdapter(
                 InstalledAppsResult.Failure
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun queryLauncherActivities(
+        packageManager: PackageManager,
+        launcherIntent: Intent,
+    ) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        packageManager.queryIntentActivities(
+            launcherIntent,
+            PackageManager.ResolveInfoFlags.of(0),
+        )
+    } else {
+        packageManager.queryIntentActivities(launcherIntent, 0)
     }
 }

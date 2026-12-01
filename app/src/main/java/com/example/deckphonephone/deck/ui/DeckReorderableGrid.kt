@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Stable
@@ -51,6 +53,7 @@ class ReorderableGridState<T>(
     private var committedItems: List<T> = initialItems
     private var pendingCommittedItems: List<T>? = null
     private var hasSwappedDuringDrag = false
+    private var autoScrollJob: Job? = null
     private var initialItemOffset by mutableStateOf(IntOffset.Zero)
     private var initialItemSize by mutableStateOf(IntSize.Zero)
 
@@ -103,9 +106,13 @@ class ReorderableGridState<T>(
         val currentTop = initialItemOffset.y + dragOffset.y
         val currentBottom = currentTop + initialItemSize.height
         if (currentTop < autoScrollEdgePx) {
-            scope.launch { gridState.scrollBy(-autoScrollStepPx) }
+            if (autoScrollJob?.isActive != true) {
+                autoScrollJob = scope.launch { gridState.scrollBy(-autoScrollStepPx) }
+            }
         } else if (currentBottom > viewportHeight - autoScrollEdgePx) {
-            scope.launch { gridState.scrollBy(autoScrollStepPx) }
+            if (autoScrollJob?.isActive != true) {
+                autoScrollJob = scope.launch { gridState.scrollBy(autoScrollStepPx) }
+            }
         }
 
         val draggedCenter = Offset(
@@ -140,6 +147,8 @@ class ReorderableGridState<T>(
     }
 
     fun onDragEnd() {
+        autoScrollJob?.cancel()
+        autoScrollJob = null
         val finalIndex = draggingItemIndex
         val didSwap = hasSwappedDuringDrag
         draggingItemIndex = null
@@ -152,6 +161,8 @@ class ReorderableGridState<T>(
     }
 
     fun onDragCancel() {
+        autoScrollJob?.cancel()
+        autoScrollJob = null
         draggingItemIndex = null
         dragOffset = Offset.Zero
         hasSwappedDuringDrag = false
@@ -214,7 +225,9 @@ fun <T> Modifier.reorderableItem(
     state: ReorderableGridState<T>,
     index: Int,
 ): Modifier {
-    val isDragging = state.draggingItemIndex == index
+    val isDragging by remember(state, index) {
+        derivedStateOf { state.draggingItemIndex == index }
+    }
     val scaleState = animateFloatAsState(
         targetValue = if (isDragging) 1.05f else 1f,
         label = "reorder-item-scale",

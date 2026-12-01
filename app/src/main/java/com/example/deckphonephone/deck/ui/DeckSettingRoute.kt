@@ -61,6 +61,14 @@ fun DeckSettingRoute(
         if (createNeedsBluetooth || editNeedsBluetooth) {
             requestBluetoothPermissionOrLoadDevices()
         }
+
+        val createNeedsInstalledApps = uiState.isCreatingActionCard &&
+            uiState.selectedActionCardType == ActionCardType.LaunchApp
+        val editNeedsInstalledApps =
+            uiState.editingActionCard?.selectedActionCardType == ActionCardType.LaunchApp
+        if (createNeedsInstalledApps || editNeedsInstalledApps) {
+            viewModel.loadInstalledApps()
+        }
     }
 
     LaunchedEffect(uiState.message) {

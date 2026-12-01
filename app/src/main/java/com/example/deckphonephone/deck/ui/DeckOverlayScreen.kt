@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -90,12 +88,13 @@ private fun DeckOverlayScreenContent(
     onSettingsClicked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selectedCategory = uiState.categories.firstOrNull { it.id == uiState.selectedCategoryId }
+    val selectedCategory = remember(uiState.categories, uiState.selectedCategoryId) {
+        uiState.categories.firstOrNull { it.id == uiState.selectedCategoryId }
+    }
     val homeTiles = remember(uiState.categories, uiState.rootActionCards) {
         uiState.homeTiles
     }
     val isCategoryOpen = selectedCategory != null
-    val overlayShape = RoundedCornerShape(DeckUiColors.cardCornerRadius)
     val targetOverlayColor = if (isCategoryOpen) {
         DeckUiColors.actionScreenBackground
     } else {
@@ -106,18 +105,17 @@ private fun DeckOverlayScreenContent(
         animationSpec = tween(durationMillis = 150),
         label = "overlay-panel-color",
     )
-    val overlayBorder = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder)
 
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = overlayShape,
+            shape = DeckUiColors.cardShape,
             color = animatedOverlayColor,
             tonalElevation = if (isCategoryOpen) 8.dp else 6.dp,
             shadowElevation = if (isCategoryOpen) 14.dp else 10.dp,
-            border = overlayBorder,
+            border = DeckUiColors.cardBorderStroke,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 220.dp, max = 560.dp),
@@ -274,14 +272,22 @@ private fun HomeOverlayGrid(
             .reorderableGrid(reorderState),
     ) {
         if (tiles.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "home_empty_slot",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "empty_slot",
+            ) {
                 DeckEmptyCard(
                     text = "+ 카테고리 추가",
                     onClick = onEmptyClicked,
                 )
             }
         }
-        itemsIndexed(reorderState.items, key = { _, tile -> tile.key }) { index, tile ->
+        itemsIndexed(
+            items = reorderState.items,
+            key = { _, tile -> tile.key },
+            contentType = { _, tile -> tile::class },
+        ) { index, tile ->
             Box(
                 modifier = Modifier
                     .animateItem(fadeInSpec = null, fadeOutSpec = null)
@@ -333,14 +339,22 @@ private fun ActionCardGrid(
             .reorderableGrid(reorderState),
     ) {
         if (actionCards.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(
+                key = "category_empty_slot",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "empty_slot",
+            ) {
                 DeckEmptyCard(
                     text = "+ 액션 카드 추가",
                     onClick = onEmptyClicked,
                 )
             }
         }
-        itemsIndexed(reorderState.items, key = { _, card -> card.id }) { index, card ->
+        itemsIndexed(
+            items = reorderState.items,
+            key = { _, card -> card.id },
+            contentType = { _, _ -> "action_card" },
+        ) { index, card ->
             Box(
                 modifier = Modifier
                     .animateItem(fadeInSpec = null, fadeOutSpec = null)

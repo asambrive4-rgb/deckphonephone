@@ -66,6 +66,14 @@ import com.example.deckphonephone.ui.theme.BibataTextMuted
 import com.example.deckphonephone.ui.theme.BibataTextPrimary
 import com.example.deckphonephone.ui.theme.BibataTextSecondary
 
+private val ButtonShape = RoundedCornerShape(14.dp)
+private val FabShape = RoundedCornerShape(16.dp)
+private val TextFieldShape = RoundedCornerShape(14.dp)
+private val ChipShape = RoundedCornerShape(12.dp)
+private val ChipSelectedBorder = BorderStroke(2.5.dp, BibataBorder)
+private val ChipUnselectedBorder = BorderStroke(1.5.dp, Color(0xFFB5ADA4))
+private val SnackbarShape = RoundedCornerShape(14.dp)
+
 enum class DeckButtonVariant {
     Primary,
     Secondary,
@@ -110,16 +118,13 @@ fun DeckButton(
         }
     }
 
-    val shape = RoundedCornerShape(14.dp)
-    val border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder)
-
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = shape,
+        shape = ButtonShape,
         color = containerColor,
-        border = border,
+        border = DeckUiColors.cardBorderStroke,
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
@@ -166,16 +171,15 @@ fun DeckFloatingActionButton(
         label = "deck-fab-press-scale",
     )
 
-    val shape = RoundedCornerShape(16.dp)
     val containerColor = if (isPressed) Color(0xFF38332E) else BibataBorder
     val contentColor = BibataSurface
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = shape,
+        shape = FabShape,
         color = containerColor,
-        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+        border = DeckUiColors.cardBorderStroke,
         shadowElevation = 8.dp,
         tonalElevation = 4.dp,
         modifier = modifier
@@ -218,8 +222,6 @@ fun DeckTextField(
     minLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -228,7 +230,7 @@ fun DeckTextField(
         singleLine = singleLine,
         minLines = minLines,
         keyboardOptions = keyboardOptions,
-        shape = shape,
+        shape = TextFieldShape,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = BibataTextPrimary,
             unfocusedTextColor = BibataTextPrimary,
@@ -285,9 +287,9 @@ fun DeckDialog(
             .padding(horizontal = 20.dp, vertical = 24.dp),
     ) {
         Surface(
-            shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
+            shape = DeckUiColors.cardShape,
             color = BibataSurface,
-            border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+            border = DeckUiColors.cardBorderStroke,
             shadowElevation = 14.dp,
             tonalElevation = 6.dp,
             modifier = Modifier
@@ -363,22 +365,20 @@ fun DeckChip(
         label = "deck-chip-press-scale",
     )
 
-    val shape = RoundedCornerShape(12.dp)
     val containerColor = if (selected) {
         if (isPressed) Color(0xFFD6CFC5) else Color(0xFFE2DDD5)
     } else {
         if (isPressed) BibataSurfaceMuted else BibataSurface
     }
     val contentColor = if (selected) BibataTextPrimary else BibataTextSecondary
-    val borderColor = if (selected) BibataBorder else Color(0xFFB5ADA4)
-    val borderWidth = if (selected) 2.5.dp else 1.5.dp
+    val border = if (selected) ChipSelectedBorder else ChipUnselectedBorder
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = shape,
+        shape = ChipShape,
         color = containerColor,
-        border = BorderStroke(borderWidth, borderColor),
+        border = border,
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
@@ -437,9 +437,9 @@ fun DeckSnackbar(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = SnackbarShape,
         color = BibataSurface,
-        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+        border = DeckUiColors.cardBorderStroke,
         shadowElevation = 8.dp,
         modifier = modifier
             .fillMaxWidth()

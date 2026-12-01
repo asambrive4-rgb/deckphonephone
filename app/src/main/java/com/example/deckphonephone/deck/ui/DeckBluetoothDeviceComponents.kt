@@ -1,7 +1,6 @@
 // 역할: 블루투스 기기 선택 및 목록 컴포넌트
 package com.example.deckphonephone.deck.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -17,6 +15,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,12 +30,12 @@ internal fun BluetoothDeviceSelector(
     onDeviceSelected: (PairedBluetoothDevice) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selectableDevices = if (
-        selectedDevice != null && devices.none { it.address == selectedDevice.address }
-    ) {
-        listOf(selectedDevice) + devices
-    } else {
-        devices
+    val selectableDevices = remember(devices, selectedDevice) {
+        if (selectedDevice != null && devices.none { it.address == selectedDevice.address }) {
+            listOf(selectedDevice) + devices
+        } else {
+            devices
+        }
     }
 
     Column(
@@ -73,9 +72,9 @@ internal fun BluetoothDeviceSelector(
 @Composable
 private fun BluetoothDeviceStatusText(text: String) {
     Surface(
-        shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
+        shape = DeckUiColors.cardShape,
         color = DeckUiColors.emptyCardContainer,
-        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+        border = DeckUiColors.cardBorderStroke,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
@@ -95,13 +94,13 @@ private fun BluetoothDeviceRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
+        shape = DeckUiColors.cardShape,
         color = if (selected) {
             DeckUiColors.connectedBadgeContainer
         } else {
             DeckUiColors.actionCardContainer
         },
-        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+        border = DeckUiColors.cardBorderStroke,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

@@ -4,6 +4,7 @@ import com.example.deckphonephone.deck.application.ActionCardConnectionMatcher
 import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.DeckUseCases
 import com.example.deckphonephone.deck.domain.ActionCard
+import com.example.deckphonephone.deck.domain.DeckCategory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -30,47 +33,45 @@ class DeckOverlayViewModel(
     private var connectedBluetoothDevices: List<ConnectedBluetoothDevice> = emptyList()
     private var isWirelessDebuggingEnabled: Boolean = false
 
+    private data class ObservedState(
+        val categories: List<DeckCategory>,
+        val rootActionCards: List<ActionCard>,
+        val connectedBluetoothDevices: List<ConnectedBluetoothDevice>,
+        val isWirelessDebuggingEnabled: Boolean,
+    )
+
     init {
         scope.launch {
             combine(
                 useCases.observeCategories(),
                 useCases.observeRootActionCards(),
-            ) { categories, rootCards ->
-                categories to rootCards
-            }.collect { (categories, rootCards) ->
+                useCases.observeConnectedBluetoothDevices()
+                    .onStart { emit(emptyList()) }
+                    .distinctUntilChanged(),
+                useCases.observeWirelessDebuggingStatus()
+                    .onStart { emit(false) }
+                    .distinctUntilChanged(),
+            ) { categories, rootCards, devices, isWirelessEnabled ->
+                ObservedState(
+                    categories = categories,
+                    rootActionCards = rootCards,
+                    connectedBluetoothDevices = devices,
+                    isWirelessDebuggingEnabled = isWirelessEnabled,
+                )
+            }.collect { observed ->
+                connectedBluetoothDevices = observed.connectedBluetoothDevices
+                isWirelessDebuggingEnabled = observed.isWirelessDebuggingEnabled
                 _uiState.update { state ->
-                    val displayedCards = if (state.selectedCategoryId == null) rootCards else state.actionCards
+                    val displayedCards = if (state.selectedCategoryId == null) {
+                        observed.rootActionCards
+                    } else {
+                        state.actionCards
+                    }
                     val ids = connectedActionCardIds(displayedCards)
                     state.copy(
-                        categories = categories,
-                        rootActionCards = rootCards,
+                        categories = observed.categories,
+                        rootActionCards = observed.rootActionCards,
                         isCategoriesLoading = false,
-                        connectedActionCardIds = ids,
-                        connectedBluetoothActionCardIds = ids,
-                    )
-                }
-            }
-        }
-        scope.launch {
-            useCases.observeConnectedBluetoothDevices().collect { devices ->
-                connectedBluetoothDevices = devices
-                _uiState.update { state ->
-                    val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
-                    val ids = connectedActionCardIds(displayedCards)
-                    state.copy(
-                        connectedActionCardIds = ids,
-                        connectedBluetoothActionCardIds = ids,
-                    )
-                }
-            }
-        }
-        scope.launch {
-            useCases.observeWirelessDebuggingStatus().collect { isEnabled ->
-                isWirelessDebuggingEnabled = isEnabled
-                _uiState.update { state ->
-                    val displayedCards = if (state.selectedCategoryId == null) state.rootActionCards else state.actionCards
-                    val ids = connectedActionCardIds(displayedCards)
-                    state.copy(
                         connectedActionCardIds = ids,
                         connectedBluetoothActionCardIds = ids,
                     )

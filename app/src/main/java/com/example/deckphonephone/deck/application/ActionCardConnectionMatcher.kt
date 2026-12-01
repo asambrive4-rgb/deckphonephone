@@ -11,14 +11,27 @@ object ActionCardConnectionMatcher {
         connectedBluetoothDevices: List<ConnectedBluetoothDevice>,
         isWirelessDebuggingEnabled: Boolean = false,
     ): Set<Long> {
-        return actionCards
-            .filter { actionCard ->
-                actionCard.isConnectionActive(
-                    connectedBluetoothDevices = connectedBluetoothDevices,
-                    isWirelessDebuggingEnabled = isWirelessDebuggingEnabled,
-                )
+        if (actionCards.isEmpty()) return emptySet()
+        if (connectedBluetoothDevices.isEmpty() && !isWirelessDebuggingEnabled) return emptySet()
+
+        val bluetoothIndex by lazy(LazyThreadSafetyMode.NONE) {
+            BluetoothDeviceConnectionMatcher.ConnectedBluetoothIndex(connectedBluetoothDevices)
+        }
+        return buildSet {
+            for (actionCard in actionCards) {
+                if (!actionCard.isEnabled) continue
+                val isActive = when (val operation = actionCard.operation) {
+                    is ActionCardOperation.BluetoothDevice -> {
+                        connectedBluetoothDevices.isNotEmpty() && bluetoothIndex.matches(operation)
+                    }
+                    is ActionCardOperation.WirelessDebugging -> isWirelessDebuggingEnabled
+                    else -> false
+                }
+                if (isActive) {
+                    add(actionCard.id)
+                }
             }
-            .mapTo(mutableSetOf()) { it.id }
+        }
     }
 
     fun ActionCard.isConnectionActive(

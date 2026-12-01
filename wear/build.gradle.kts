@@ -1,8 +1,5 @@
-@file:Suppress("DEPRECATION")
-
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
 }
 
 android {
@@ -41,5 +38,4 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
 }

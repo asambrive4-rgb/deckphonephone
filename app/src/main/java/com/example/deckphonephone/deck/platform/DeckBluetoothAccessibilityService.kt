@@ -23,6 +23,8 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
     }
     private var isRetryScheduled = false
     private var isClickInProgress = false
+    @Volatile
+    private var isServiceActive = false
 
     override fun onCreate() {
         super.onCreate()
@@ -31,6 +33,7 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        isServiceActive = true
         BluetoothSettingsAutomationCoordinator.setPendingRequestListener(pendingRequestListener)
         processPendingRequest()
     }
@@ -57,6 +60,7 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
     }
 
     private fun cleanupRuntimeState() {
+        isServiceActive = false
         BluetoothSettingsAutomationCoordinator.clearPendingRequestListener(pendingRequestListener)
         cancelScheduledRetry()
         isClickInProgress = false
@@ -163,10 +167,12 @@ class DeckBluetoothAccessibilityService : AccessibilityService() {
             gesture,
             object : AccessibilityService.GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
+                    if (!isServiceActive) return
                     onCompleted()
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
+                    if (!isServiceActive) return
                     onCancelled()
                 }
             },

@@ -1,6 +1,8 @@
 // 역할: Deck UI 컴포넌트 시맨틱 컬러 및 레이아웃 치수 토큰 제공
 package com.example.deckphonephone.deck.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.deckphonephone.ui.theme.BibataAccent
@@ -37,4 +39,6 @@ internal object DeckUiColors {
 
     val cardBorderWidth = 2.5.dp
     val cardCornerRadius = 18.dp
+    val cardShape = RoundedCornerShape(cardCornerRadius)
+    val cardBorderStroke = BorderStroke(cardBorderWidth, cardBorder)
 }

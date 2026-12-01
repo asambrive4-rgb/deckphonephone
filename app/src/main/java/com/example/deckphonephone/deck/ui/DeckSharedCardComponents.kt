@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.deckphonephone.deck.domain.ActionCardOperation
 
+private val ConnectedBadgeShape = RoundedCornerShape(999.dp)
+private val ConnectedBadgeBorder = BorderStroke(1.5.dp, DeckUiColors.cardBorder)
+
 @Composable
 internal fun DeckCardSurface(
     onClick: () -> Unit,
@@ -91,7 +94,6 @@ internal fun DeckCardSurface(
         null
     }
     val glowColor = DeckUiColors.cardGlow
-    val cardBorder = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder)
 
     Box(
         modifier = modifier
@@ -115,7 +117,7 @@ internal fun DeckCardSurface(
             onClick = onClick,
             enabled = true,
             interactionSource = interactionSource,
-            shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
+            shape = DeckUiColors.cardShape,
             colors = CardDefaults.elevatedCardColors(
                 containerColor = resolvedContainerColor,
                 disabledContainerColor = resolvedContainerColor,
@@ -125,7 +127,7 @@ internal fun DeckCardSurface(
                 pressedElevation = 1.dp,
                 disabledElevation = 0.dp,
             ),
-            border = cardBorder,
+            border = DeckUiColors.cardBorderStroke,
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(
@@ -298,9 +300,9 @@ private fun DeckCardLabelRow(
         }
         if (badgeText != null) {
             Surface(
-                shape = RoundedCornerShape(999.dp),
+                shape = ConnectedBadgeShape,
                 color = DeckUiColors.connectedBadgeContainer,
-                border = BorderStroke(1.5.dp, DeckUiColors.cardBorder),
+                border = ConnectedBadgeBorder,
                 modifier = Modifier.semantics { contentDescription = badgeText },
             ) {
                 Box(
@@ -335,9 +337,9 @@ internal fun DeckEmptyCard(
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(DeckUiColors.cardCornerRadius),
+        shape = DeckUiColors.cardShape,
         color = if (isPressed) DeckUiColors.cardPressedContainer else DeckUiColors.emptyCardContainer,
-        border = BorderStroke(DeckUiColors.cardBorderWidth, DeckUiColors.cardBorder),
+        border = DeckUiColors.cardBorderStroke,
         modifier = modifier
             .fillMaxWidth()
             .height(height)

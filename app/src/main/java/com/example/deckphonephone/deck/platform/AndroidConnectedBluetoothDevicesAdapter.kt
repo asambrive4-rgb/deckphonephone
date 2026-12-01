@@ -21,7 +21,9 @@ import com.example.deckphonephone.deck.application.ConnectedBluetoothDevice
 import com.example.deckphonephone.deck.application.ConnectedBluetoothDevicesPort
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -45,6 +47,7 @@ class AndroidConnectedBluetoothDevicesAdapter(
             val isClosed = AtomicBoolean(false)
             val connectedByProfile = mutableMapOf<Int, List<ConnectedBluetoothDevice>>()
             val profileProxies = mutableMapOf<Int, BluetoothProfile>()
+            val profileRefreshJobs = mutableMapOf<Int, Job>()
 
             fun emitConnectedDevices() {
                 val snapshot = synchronized(stateLock) {
@@ -56,21 +59,47 @@ class AndroidConnectedBluetoothDevicesAdapter(
             }
 
             fun refreshProfileAsync(profile: Int) {
-                launch(Dispatchers.IO) {
-                    if (isClosed.get()) return@launch
-                    val proxy = synchronized(stateLock) { profileProxies[profile] }
-                    val devices = connectedDevicesForProfile(
-                        adapter = adapter,
-                        profileProxy = proxy,
-                    )
-                    if (isClosed.get()) return@launch
-                    synchronized(stateLock) {
-                        if (profileProxies[profile] === proxy) {
-                            connectedByProfile[profile] = devices
+                val refreshJob = launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                    val currentJob = coroutineContext[Job]
+                    try {
+                        if (isClosed.get()) return@launch
+                        val proxy = synchronized(stateLock) { profileProxies[profile] }
+                        val devices = connectedDevicesForProfile(
+                            adapter = adapter,
+                            profileProxy = proxy,
+                        )
+                        if (isClosed.get()) return@launch
+                        val updated = synchronized(stateLock) {
+                            if (isClosed.get() ||
+                                profileRefreshJobs[profile] !== currentJob ||
+                                profileProxies[profile] !== proxy
+                            ) {
+                                false
+                            } else {
+                                connectedByProfile[profile] = devices
+                                true
+                            }
+                        }
+                        if (updated) {
+                            emitConnectedDevices()
+                        }
+                    } finally {
+                        synchronized(stateLock) {
+                            if (profileRefreshJobs[profile] === currentJob) {
+                                profileRefreshJobs.remove(profile)
+                            }
                         }
                     }
-                    emitConnectedDevices()
                 }
+                synchronized(stateLock) {
+                    if (isClosed.get()) {
+                        refreshJob.cancel()
+                        return
+                    }
+                    profileRefreshJobs.remove(profile)?.cancel()
+                    profileRefreshJobs[profile] = refreshJob
+                }
+                refreshJob.start()
             }
 
             fun refreshAllProfilesAsync() {
@@ -80,18 +109,14 @@ class AndroidConnectedBluetoothDevicesAdapter(
 
             val listener = object : BluetoothProfile.ServiceListener {
                 override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                    if (isClosed.get()) {
-                        runCatching { adapter?.closeProfileProxy(profile, proxy) }
-                        return
-                    }
-                    val previousProxy = synchronized(stateLock) {
+                    val (shouldCloseNewProxy, previousProxy) = synchronized(stateLock) {
                         if (isClosed.get()) {
-                            null
+                            true to null
                         } else {
-                            profileProxies.put(profile, proxy)
+                            false to profileProxies.put(profile, proxy)
                         }
                     }
-                    if (isClosed.get()) {
+                    if (shouldCloseNewProxy) {
                         runCatching { adapter?.closeProfileProxy(profile, proxy) }
                         return
                     }
@@ -103,6 +128,7 @@ class AndroidConnectedBluetoothDevicesAdapter(
 
                 override fun onServiceDisconnected(profile: Int) {
                     synchronized(stateLock) {
+                        profileRefreshJobs.remove(profile)?.cancel()
                         profileProxies.remove(profile)
                         connectedByProfile.remove(profile)
                     }
@@ -133,6 +159,8 @@ class AndroidConnectedBluetoothDevicesAdapter(
                                 BluetoothAdapter.STATE_OFF,
                                 BluetoothAdapter.STATE_TURNING_OFF -> {
                                     synchronized(stateLock) {
+                                        profileRefreshJobs.values.forEach { it.cancel() }
+                                        profileRefreshJobs.clear()
                                         connectedByProfile.clear()
                                     }
                                     emitConnectedDevices()
@@ -172,6 +200,8 @@ class AndroidConnectedBluetoothDevicesAdapter(
                 isClosed.set(true)
                 runCatching { context.unregisterReceiver(receiver) }
                 val proxiesToClose = synchronized(stateLock) {
+                    profileRefreshJobs.values.forEach { it.cancel() }
+                    profileRefreshJobs.clear()
                     val copy = profileProxies.toMap()
                     profileProxies.clear()
                     connectedByProfile.clear()
